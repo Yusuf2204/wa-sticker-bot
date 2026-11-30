@@ -513,6 +513,78 @@ async function tryVxTwitter(statusId, username) {
 }
 
 /**
+ * Pastikan gambar berformat JPG valid (konversi WebP/PNG ke JPG via FFmpeg)
+ */
+async function ensureValidImageJpg(filePath) {
+  try {
+    if (!fs.existsSync(filePath)) return filePath;
+    const fd = fs.openSync(filePath, 'r');
+    const buf = Buffer.alloc(12);
+    const bytesRead = fs.readSync(fd, buf, 0, 12, 0);
+    fs.closeSync(fd);
+
+    if (bytesRead < 12) return filePath;
+
+    const isWebp =
+      buf.slice(0, 4).toString('ascii') === 'RIFF' &&
+      buf.slice(8, 12).toString('ascii') === 'WEBP';
+    const isPng = buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4e && buf[3] === 0x47;
+
+    if (isWebp || isPng || filePath.toLowerCase().endsWith('.webp')) {
+      const ext = isWebp ? '.webp' : '.png';
+      const srcPath = `${filePath}${ext}`;
+      fs.renameSync(filePath, srcPath);
+      const outPath = filePath.replace(/\.(webp|png)$/i, '.jpg');
+
+      await execFileAsync(
+        'ffmpeg',
+        ['-y', '-i', srcPath, '-q:v', '2', outPath],
+        { timeout: 30000 }
+      );
+
+      if (fs.existsSync(outPath) && fs.statSync(outPath).size > 0) {
+        try { fs.unlinkSync(srcPath); } catch (_) {}
+        return outPath;
+      }
+
+      // Restore if conversion failed
+      if (fs.existsSync(srcPath)) {
+        fs.renameSync(srcPath, filePath);
+      }
+    }
+  } catch (err) {
+    logger.warn(`[IMAGE] Failed to normalize image to JPG: ${err.message}`);
+  }
+  return filePath;
+}
+
+/**
+ * Verifikasi file MP4 benar-benar memiliki video stream (bukan audio murni)
+ */
+async function verifyHasVideoStream(filePath) {
+  if (!fs.existsSync(filePath)) {
+    throw new Error('File video tidak ditemukan setelah unduhan.');
+  }
+
+  const { stdout } = await execFileAsync(
+    'ffprobe',
+    [
+      '-v', 'error',
+      '-select_streams', 'v:0',
+      '-show_entries', 'stream=codec_type',
+      '-of', 'csv=p=0',
+      filePath
+    ],
+    { timeout: 15000 }
+  );
+
+  if (!stdout || !stdout.trim().includes('video')) {
+    try { fs.unlinkSync(filePath); } catch (_) {}
+    throw new Error('File media hanya berisi audio tanpa stream video.');
+  }
+}
+
+/**
  * Kompres video jika ukurannya melebihi batas WhatsApp (16 MB)
  */
 async function ensureVideoUnderLimit(filePath, maxBytes = 16 * 1024 * 1024) {
@@ -726,19 +798,52 @@ async function trySSSTik(targetUrl) {
 
   const resultHtml = await resPost.text();
 
-  // 1. Cek apakah ini slideshow gambar / slide foto
+  // 1. Cek apakah ini slideshow gambar / TikTok Story foto
   const imageMatches = [];
-  const splideMatch = resultHtml.match(/<ul class="splide__list">([\s\S]*?)<\/ul>/i);
-  if (splideMatch) {
-    const slideItems = splideMatch[1].split(/<\/li>/i);
-    for (const slide of slideItems) {
-      const hrefMatch = slide.match(/href="([^"]+)"/i) || slide.match(/src="([^"]+)"/i);
-      if (hrefMatch && hrefMatch[1].startsWith('http')) {
+  const seenImages = new Set();
+
+  // Struktur baru SSSTik: <div id="slidesPanel"> dengan <a href="..." class="... slide">
+  const linkRegex = /<a\b([^>]+)>([\s\S]*?)<\/a>/gi;
+  let linkMatch;
+  while ((linkMatch = linkRegex.exec(resultHtml)) !== null) {
+    const attrs = linkMatch[1];
+    const linkText = linkMatch[2].replace(/<[^>]+>/g, '').trim().toLowerCase();
+    const hrefMatch = attrs.match(/href=["']([^"']+)["']/i);
+    const href = hrefMatch ? hrefMatch[1].replace(/&amp;/g, '&') : '';
+
+    if (
+      href.startsWith('http') &&
+      (/\bclass=["'][^"']*\bslide\b/i.test(attrs) || linkText.includes('download this slide'))
+    ) {
+      if (!seenImages.has(href)) {
+        seenImages.add(href);
         imageMatches.push({
-          url: hrefMatch[1],
+          url: href,
           type: 'image',
           ext: 'jpg'
         });
+      }
+    }
+  }
+
+  // Fallback struktur lama SSSTik: <ul class="splide__list">
+  if (imageMatches.length === 0) {
+    const splideMatch = resultHtml.match(/<ul class="splide__list">([\s\S]*?)<\/ul>/i);
+    if (splideMatch) {
+      const slideItems = splideMatch[1].split(/<\/li>/i);
+      for (const slide of slideItems) {
+        const hrefMatch = slide.match(/href="([^"]+)"/i) || slide.match(/src="([^"]+)"/i);
+        if (hrefMatch && hrefMatch[1].startsWith('http')) {
+          const imgUrl = hrefMatch[1].replace(/&amp;/g, '&');
+          if (!seenImages.has(imgUrl)) {
+            seenImages.add(imgUrl);
+            imageMatches.push({
+              url: imgUrl,
+              type: 'image',
+              ext: 'jpg'
+            });
+          }
+        }
       }
     }
   }
@@ -748,17 +853,31 @@ async function trySSSTik(targetUrl) {
     return imageMatches;
   }
 
-  // 2. Cek apakah ini video (Without watermark)
-  const videoRegex = /<a[^>]+href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/g;
+  // 2. Cek apakah ini video (Without watermark) — kecualikan link MP3/audio/slide
+  const videoRegex = /<a\b([^>]+)>([\s\S]*?)<\/a>/gi;
   let m;
   let videoUrl = null;
   while ((m = videoRegex.exec(resultHtml)) !== null) {
-    const href = m[1];
+    const attrs = m[1];
+    const hrefMatch = attrs.match(/href=["']([^"']+)["']/i);
+    const href = hrefMatch ? hrefMatch[1].replace(/&amp;/g, '&') : '';
     const text = m[2].replace(/<[^>]+>/g, '').trim().toLowerCase();
+
+    if (
+      /\b(?:music|ssr-btn-mp3)\b/i.test(attrs) ||
+      /\bslide\b/i.test(attrs) ||
+      href.includes('/ssstik/m/') ||
+      text.includes('mp3') ||
+      text.includes('audio')
+    ) {
+      continue;
+    }
+
     if (
       href.startsWith('http') &&
       (text.includes('without watermark') ||
         text.includes('tanpa tanda air') ||
+        /\bwithout_watermark\b/i.test(attrs) ||
         href.includes('tikcdn.io'))
     ) {
       videoUrl = href;
@@ -776,7 +895,7 @@ async function trySSSTik(targetUrl) {
     ];
   }
 
-  throw new Error('SSSTik: Link unduhan video tidak ditemukan');
+  throw new Error('SSSTik: Link unduhan video atau slide tidak ditemukan');
 }
 
 /**
@@ -828,22 +947,44 @@ async function tryMusicalDown(targetUrl) {
 
   const postHtml = await resPost.text();
 
-  // Cari link video MP4 (No Watermark)
-  const regex = /<a[^>]+href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/g;
+  // Cari link video MP4 (No Watermark) atau slide foto
+  const regex = /<a\b([^>]+)>([\s\S]*?)<\/a>/gi;
   let m;
   let videoUrl = null;
+  const slideImages = [];
+  const seenSlides = new Set();
+
   while ((m = regex.exec(postHtml)) !== null) {
-    const href = m[1];
+    const attrs = m[1];
+    const hrefMatch = attrs.match(/href=["']([^"']+)["']/i);
+    const href = hrefMatch ? hrefMatch[1].replace(/&amp;/g, '&') : '';
     const text = m[2].replace(/<[^>]+>/g, '').trim().toLowerCase();
+
+    if (!href.startsWith('http')) continue;
+    if (text.includes('mp3') || text.includes('audio')) continue;
+
     if (
-      href.startsWith('http') &&
+      !videoUrl &&
       (text.includes('download mp4 [hd]') ||
         text.includes('download mp4') ||
         text.includes('nowatermark'))
     ) {
       if (!text.includes('watermark]') && !text.includes('with watermark')) {
         videoUrl = href;
-        break;
+      }
+    } else if (
+      (href.includes('muscdn.app') || text.includes('download image')) &&
+      !text.includes('render') &&
+      !href.includes('facebook.com') &&
+      !href.includes('twitter.com')
+    ) {
+      if (!seenSlides.has(href)) {
+        seenSlides.add(href);
+        slideImages.push({
+          url: href,
+          type: 'image',
+          ext: 'jpg'
+        });
       }
     }
   }
@@ -858,7 +999,48 @@ async function tryMusicalDown(targetUrl) {
     ];
   }
 
-  throw new Error('MusicalDown: Link unduhan video tidak ditemukan');
+  if (slideImages.length > 0) {
+    return slideImages;
+  }
+
+  throw new Error('MusicalDown: Link unduhan video atau slide tidak ditemukan');
+}
+
+/**
+ * Helper unduh & validasi daftar item media TikTok
+ */
+async function downloadTikTokItems(mediaUrls, outputBase, referer) {
+  const downloadedItems = [];
+  const limit = Math.min(mediaUrls.length, 10);
+
+  for (let i = 0; i < limit; i++) {
+    const media = mediaUrls[i];
+    const destPath = `${outputBase}_${i + 1}.${media.ext}`;
+    await downloadToFile(media.url, destPath, referer);
+
+    let finalPath = destPath;
+    let finalExt = media.ext;
+    if (media.type === 'video') {
+      await verifyHasVideoStream(destPath);
+      finalPath = await ensureVideoUnderLimit(destPath);
+    } else if (media.type === 'image') {
+      finalPath = await ensureValidImageJpg(destPath);
+      finalExt = path.extname(finalPath).replace('.', '') || 'jpg';
+    }
+
+    downloadedItems.push({
+      filePath: finalPath,
+      type: media.type,
+      ext: finalExt
+    });
+  }
+
+  return {
+    items: downloadedItems,
+    filePath: downloadedItems[0].filePath,
+    type: downloadedItems[0].type,
+    ext: downloadedItems[0].ext
+  };
 }
 
 /**
@@ -885,32 +1067,7 @@ async function downloadTikTok(targetUrl) {
   // 1. Coba Engine 1 (SSSTik)
   try {
     const mediaUrls = await trySSSTik(cleanUrl);
-    const downloadedItems = [];
-    const limit = Math.min(mediaUrls.length, 10);
-
-    for (let i = 0; i < limit; i++) {
-      const media = mediaUrls[i];
-      const destPath = `${outputBase}_${i + 1}.${media.ext}`;
-      await downloadToFile(media.url, destPath, 'https://ssstik.io/');
-
-      let finalPath = destPath;
-      if (media.type === 'video') {
-        finalPath = await ensureVideoUnderLimit(destPath);
-      }
-
-      downloadedItems.push({
-        filePath: finalPath,
-        type: media.type,
-        ext: media.ext
-      });
-    }
-
-    return {
-      items: downloadedItems,
-      filePath: downloadedItems[0].filePath,
-      type: downloadedItems[0].type,
-      ext: downloadedItems[0].ext
-    };
+    return await downloadTikTokItems(mediaUrls, outputBase, 'https://ssstik.io/');
   } catch (err) {
     logger.warn(`[DOWNLOADER] Engine 1 (SSSTik) failed: ${err.message}`);
     lastError = err;
@@ -919,32 +1076,7 @@ async function downloadTikTok(targetUrl) {
   // 2. Coba Engine 2 (MusicalDown)
   try {
     const mediaUrls = await tryMusicalDown(cleanUrl);
-    const downloadedItems = [];
-    const limit = Math.min(mediaUrls.length, 10);
-
-    for (let i = 0; i < limit; i++) {
-      const media = mediaUrls[i];
-      const destPath = `${outputBase}_${i + 1}.${media.ext}`;
-      await downloadToFile(media.url, destPath, 'https://musicaldown.com/');
-
-      let finalPath = destPath;
-      if (media.type === 'video') {
-        finalPath = await ensureVideoUnderLimit(destPath);
-      }
-
-      downloadedItems.push({
-        filePath: finalPath,
-        type: media.type,
-        ext: media.ext
-      });
-    }
-
-    return {
-      items: downloadedItems,
-      filePath: downloadedItems[0].filePath,
-      type: downloadedItems[0].type,
-      ext: downloadedItems[0].ext
-    };
+    return await downloadTikTokItems(mediaUrls, outputBase, 'https://musicaldown.com/');
   } catch (err) {
     logger.warn(`[DOWNLOADER] Engine 2 (MusicalDown) failed: ${err.message}`);
     lastError = err;
@@ -955,7 +1087,11 @@ async function downloadTikTok(targetUrl) {
     const items = await tryYtDlp(cleanUrl, outputBase);
     for (const item of items) {
       if (item.type === 'video') {
+        await verifyHasVideoStream(item.filePath);
         item.filePath = await ensureVideoUnderLimit(item.filePath);
+      } else if (item.type === 'image') {
+        item.filePath = await ensureValidImageJpg(item.filePath);
+        item.ext = path.extname(item.filePath).replace('.', '') || 'jpg';
       }
     }
     return {
