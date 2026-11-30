@@ -67,10 +67,11 @@ module.exports = {
         let caption = undefined;
 
         if (total === 1) {
+          const mediaWord = item.type === 'image' ? 'foto ini' : 'video ini';
           caption =
             `✅ *TikTok Downloader (No Watermark)*\n\n` +
             `🔗 *Link:* ${targetUrl}\n` +
-            `💡 *Tips:* Balas/reply video ini dengan *!sticker* untuk menjadikannya stiker!`;
+            `💡 *Tips:* Balas/reply ${mediaWord} dengan *!sticker* untuk menjadikannya stiker!`;
         } else {
           caption = `📸 *Slide ${i + 1}/${total}*`;
           if (i === 0) {
@@ -91,13 +92,18 @@ module.exports = {
         } catch (_) {}
       }
     } catch (err) {
-      logger.error(`[TT] Error downloading: ${err.message}`);
+      const rawMsg = typeof err?.message === 'string' ? err.message.trim() : String(err || '');
+      logger.error(`[TT] Error downloading: ${rawMsg}`);
       if (statusMsg) {
         try {
           await statusMsg.delete(true);
         } catch (_) {}
       }
-      await msg.reply(`❌ *Gagal Mengunduh:*\n\n${err.message}`);
+      const friendlyMsg =
+        rawMsg.length <= 2
+          ? `Gagal mengirim atau memproses media TikTok di WhatsApp (kode internal: ${rawMsg || 'unknown'}).`
+          : rawMsg;
+      await msg.reply(`❌ *Gagal Mengunduh:*\n\n${friendlyMsg}`);
     }
   }
 };
