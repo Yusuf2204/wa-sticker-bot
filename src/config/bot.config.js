@@ -24,5 +24,19 @@ module.exports = {
   rateLimit: {
     maxRequests: 5,       // 5 sticker per menit
     windowMs: 60000       // 1 menit
+  },
+
+  security: {
+    allowlist: {
+      mode: 'off',        // 'off' = semua bisa akses, 'on' = hanya numbers di bawah
+      numbers: []         // Nomor E.164 tanpa '+' (misal: '62812xxx')
+    },
+    adminNumbers: [],     // Nomor admin yang bypass semua limit
+    rateLimit: {
+      downloads: {
+        maxRequests: 2,   // 2 download per menit per user
+        windowMs: 60000   // 1 menit
+      }
+    }
   }
 };

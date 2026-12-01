@@ -10,6 +10,7 @@ const { finished } = require('stream/promises');
 
 const logger = require('../utils/logger.util');
 const config = require('../config/bot.config');
+const accessControlService = require('./accessControl.service');
 const execFileAsync = promisify(execFile);
 
 const USER_AGENT =
@@ -261,6 +262,12 @@ async function tryYtDlp(targetUrl, outputBase) {
  * Main Download Function for Instagram
  */
 async function downloadInstagram(targetUrl) {
+  // Validasi host URL sebelum fetch (PLAN-001 Task 4)
+  const urlValidation = accessControlService.validateDownloadUrl(targetUrl);
+  if (!urlValidation.valid) {
+    throw new Error(urlValidation.reason);
+  }
+
   const tempDir = path.resolve(__dirname, '../../', config.paths?.temp || 'temp');
   if (!fs.existsSync(tempDir)) {
     fs.mkdirSync(tempDir, { recursive: true });
@@ -628,6 +635,12 @@ async function ensureVideoUnderLimit(filePath, maxBytes = 16 * 1024 * 1024) {
  * Main Download Function for Twitter / X (Video, GIF & Photo)
  */
 async function downloadTwitter(targetUrl) {
+  // Validasi host URL sebelum fetch (PLAN-001 Task 4)
+  const urlValidation = accessControlService.validateDownloadUrl(targetUrl);
+  if (!urlValidation.valid) {
+    throw new Error(urlValidation.reason);
+  }
+
   const match = targetUrl.match(TWITTER_REGEX);
   if (!match) {
     throw new Error('Link Twitter / X tidak valid. Pastikan link mengarah ke postingan status tweet.');
@@ -1047,6 +1060,12 @@ async function downloadTikTokItems(mediaUrls, outputBase, referer) {
  * Main Download Function for TikTok
  */
 async function downloadTikTok(targetUrl) {
+  // Validasi host URL sebelum fetch (PLAN-001 Task 4)
+  const urlValidation = accessControlService.validateDownloadUrl(targetUrl);
+  if (!urlValidation.valid) {
+    throw new Error(urlValidation.reason);
+  }
+
   const match = targetUrl.match(TIKTOK_REGEX);
   if (!match) {
     throw new Error('Link TikTok tidak valid. Pastikan link mengarah ke postingan video atau foto TikTok.');
@@ -1313,6 +1332,12 @@ async function tryGetMyFb(targetUrl) {
  * Mendukung video (Reels, Watch, Video Posts) dan foto
  */
 async function downloadFacebook(targetUrl) {
+  // Validasi host URL sebelum fetch (PLAN-001 Task 4)
+  const urlValidation = accessControlService.validateDownloadUrl(targetUrl);
+  if (!urlValidation.valid) {
+    throw new Error(urlValidation.reason);
+  }
+
   const tempDir = path.resolve(__dirname, '../../', config.paths?.temp || 'temp');
   if (!fs.existsSync(tempDir)) {
     fs.mkdirSync(tempDir, { recursive: true });
