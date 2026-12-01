@@ -43,5 +43,9 @@ module.exports = {
         windowMs: 60000   // 1 menit
       }
     }
+  },
+
+  reminder: {
+    maxPerUser: 20        // Batas maksimal pengingat aktif per user
   }
 };

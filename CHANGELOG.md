@@ -10,6 +10,20 @@ dan project ini mengikuti [Semantic Versioning](https://semver.org/spec/v2.0.0.h
 ## [Unreleased]
 
 ### Added
+- **PLAN-003: Reliability Reminder Storage** (Prioritas: Sedang)
+  - **Task 1**: Atomic Save di `src/services/reminder.service.js`
+    - Implementasi `atomicWriteSync(filePath, content)` helper
+    - `saveReminders` dan `saveUserSettings` menggunakan atomic write (write to .tmp, then rename)
+    - Backup `.bak` sebelum overwrite, cleanup setelah berhasil
+    - Restore dari backup jika gagal, cleanup temp file pada error
+  - **Task 2**: Quota Enforcement
+    - Menambahkan `reminder.maxPerUser` (default 20) di `src/config/bot.config.js`
+    - `addReminder` memverifikasi jumlah pengingat aktif pengguna sebelum menambahkan yang baru
+    - Throw error informatif jika kuota tercapai
+  - **Task 3**: Validasi Struktur Data
+    - `loadReminders` menangani string kosong dan memastikan hasilnya adalah array
+    - Log peringatan (warn) alih-alih error saat file bermasalah
+
 - **PLAN-002: Hardening Downloader** (Prioritas: Sedang)
   - **Task 1**: Konfigurasi & Fungsi `downloadToFile` di `src/services/downloader.service.js`
     - Implementasi `AbortController` (timeout 60s)
@@ -47,8 +61,10 @@ dan project ini mengikuti [Semantic Versioning](https://semver.org/spec/v2.0.0.h
 - `src/config/bot.config.js`: Tambah block `security` dan `downloader`
 - `src/handlers/message.handler.js`: Import & gunakan `accessControlService`
 - `src/services/downloader.service.js`: Import `accessControlService`, refactor `downloadToFile` & engine fallback, validasi URL di 4 fungsi download
+- `src/services/reminder.service.js`: Atomic write, quota enforcement, validasi struktur data
 - `docs/plans/PLAN-001.md`: Update status task ke ✅ Selesai
 - `docs/plans/PLAN-002.md`: Update status task ke ✅ Selesai
+- `docs/plans/PLAN-003.md`: Update status task ke ✅ Selesai
 
 ### Security
 - Mencegah akses bot dari nomor yang tidak terdaftar (mode allowlist)
