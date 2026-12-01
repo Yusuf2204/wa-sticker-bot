@@ -16,6 +16,11 @@ module.exports = {
     temp: 'temp'
   },
 
+  downloader: {
+    maxBytes: 64 * 1024 * 1024,  // 64 MB
+    timeoutMs: 60 * 1000          // 60 detik
+  },
+
   queue: {
     concurrency: 2,       // 2 task bersamaan (optimal untuk CPU 1.5 core)
     timeout: 120000       // 120 detik timeout per task video

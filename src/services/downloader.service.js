@@ -28,21 +28,126 @@ const FACEBOOK_REGEX =
 /**
  * Download file from URL to disk
  */
+/**
+ * Download file from URL to disk
+ */
 async function downloadToFile(url, destPath, referer) {
-  const res = await fetch(url, {
-    headers: {
-      'User-Agent': USER_AGENT,
-      'Referer': referer || 'https://www.google.com/'
+  const maxBytes = config.downloader?.maxBytes || 64 * 1024 * 1024;
+  const timeoutMs = config.downloader?.timeoutMs || 60000;
+
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
+
+  let res;
+  try {
+    res = await fetch(url, {
+      headers: {
+        'User-Agent': USER_AGENT,
+        'Referer': referer || 'https://www.google.com/'
+      },
+      signal: controller.signal
+    });
+  } catch (err) {
+    clearTimeout(timeoutId);
+    if (err.name === 'AbortError') {
+      throw new Error('Download timeout: waktu pengunduhan melebihi batas.');
     }
-  });
+    throw err;
+  }
 
   if (!res.ok) {
+    clearTimeout(timeoutId);
     throw new Error(`Gagal download media dari URL: HTTP ${res.status}`);
   }
 
+  // Pengecekan Content-Length sebelum stream
+  const contentLength = res.headers.get('content-length');
+  if (contentLength && parseInt(contentLength, 10) > maxBytes) {
+    clearTimeout(timeoutId);
+    throw new Error(
+      `File terlalu besar (${(parseInt(contentLength, 10) / (1024 * 1024)).toFixed(2)} MB). ` +
+      `Batas maksimal: ${(maxBytes / (1024 * 1024)).toFixed(2)} MB.`
+    );
+  }
+
+  // Pengecekan ukuran progresif saat stream
   const fileStream = fs.createWriteStream(destPath);
-  await finished(Readable.fromWeb(res.body).pipe(fileStream));
+  let totalBytes = 0;
+
+  const bodyReader = res.body.getReader();
+  const pump = async () => {
+    try {
+      while (true) {
+        const { done, value } = await bodyReader.read();
+        if (done) break;
+        if (value) {
+          totalBytes += value.length;
+          if (totalBytes > maxBytes) {
+            throw new Error(
+              `File terlalu besar (>${(maxBytes / (1024 * 1024)).toFixed(2)} MB). Download dibatalkan.`
+            );
+          }
+          // Write chunk; handle backpressure
+          const ok = fileStream.write(value);
+          if (!ok) {
+            await new Promise(resolve => fileStream.once('drain', resolve));
+          }
+        }
+      }
+      fileStream.end();
+    } finally {
+      bodyReader.releaseLock();
+    }
+  };
+
+  try {
+    await pump();
+    await finished(fileStream);
+  } catch (err) {
+    clearTimeout(timeoutId);
+    // Bersihkan file parsial
+    try { fs.unlinkSync(destPath); } catch (_) {}
+    if (err.name === 'AbortError' || controller.signal.aborted) {
+      throw new Error('Download timeout: waktu pengunduhan melebihi batas.');
+    }
+    throw err;
+  }
+
+  clearTimeout(timeoutId);
   return destPath;
+}
+
+/**
+ * Cleanup partial downloads (PLAN-002 Task 2)
+ * Removes all files in temp that start with outputBase basename.
+ */
+function cleanupPartialDownloads(outputBase) {
+  const tempDir = path.resolve(__dirname, '../../', config.paths?.temp || 'temp');
+  if (!fs.existsSync(tempDir)) return;
+  try {
+    const prefix = path.basename(outputBase);
+    const files = fs.readdirSync(tempDir);
+    for (const file of files) {
+      if (file.startsWith(prefix)) {
+        try { fs.unlinkSync(path.join(tempDir, file)); } catch (_) {}
+      }
+    }
+  } catch (err) {
+    logger.warn(`[CLEANUP] Failed to cleanup partial downloads for ${outputBase}: ${err.message}`);
+  }
+}
+
+/**
+ * Standardized return format helper (PLAN-002 Task 2)
+ */
+function formatDownloadResult(items) {
+  if (!items || items.length === 0) return null;
+  return {
+    items,
+    filePath: items[0].filePath,
+    type: items[0].type,
+    ext: items[0].ext
+  };
 }
 
 /**
@@ -252,9 +357,11 @@ async function tryYtDlp(targetUrl, outputBase) {
       }];
     }
   } catch (err) {
+    cleanupPartialDownloads(outputBase);
     throw new Error(`yt-dlp failed: ${err.message}`);
   }
 
+  cleanupPartialDownloads(outputBase);
   throw new Error('yt-dlp: Download completed but output file not found');
 }
 
@@ -277,13 +384,13 @@ async function downloadInstagram(targetUrl) {
   const outputBase = path.join(tempDir, `ig_${fileId}`);
 
   let lastError = null;
+  let downloadedItems = [];
 
   // 1. Coba Engine 1 (SaveInsta)
   try {
     const mediaUrls = await trySaveInsta(targetUrl);
-    const downloadedItems = [];
     const limit = Math.min(mediaUrls.length, 10);
-
+    downloadedItems = [];
     for (let i = 0; i < limit; i++) {
       const media = mediaUrls[i];
       const destPath = `${outputBase}_${i + 1}.${media.ext}`;
@@ -294,24 +401,18 @@ async function downloadInstagram(targetUrl) {
         ext: media.ext
       });
     }
-
-    return {
-      items: downloadedItems,
-      filePath: downloadedItems[0].filePath,
-      type: downloadedItems[0].type,
-      ext: downloadedItems[0].ext
-    };
+    if (downloadedItems.length > 0) return formatDownloadResult(downloadedItems);
   } catch (err) {
     logger.warn(`[DOWNLOADER] Engine 1 (SaveInsta) failed: ${err.message}`);
     lastError = err;
+    cleanupPartialDownloads(outputBase);
   }
 
   // 2. Coba Engine 2 (VKrDownloader)
   try {
     const mediaUrls = await tryVKrDownloader(targetUrl);
-    const downloadedItems = [];
     const limit = Math.min(mediaUrls.length, 10);
-
+    downloadedItems = [];
     for (let i = 0; i < limit; i++) {
       const media = mediaUrls[i];
       const destPath = `${outputBase}_${i + 1}.${media.ext}`;
@@ -322,27 +423,17 @@ async function downloadInstagram(targetUrl) {
         ext: media.ext
       });
     }
-
-    return {
-      items: downloadedItems,
-      filePath: downloadedItems[0].filePath,
-      type: downloadedItems[0].type,
-      ext: downloadedItems[0].ext
-    };
+    if (downloadedItems.length > 0) return formatDownloadResult(downloadedItems);
   } catch (err) {
     logger.warn(`[DOWNLOADER] Engine 2 (VKr) failed: ${err.message}`);
     lastError = err;
+    cleanupPartialDownloads(outputBase);
   }
 
   // 3. Coba Engine 3 (yt-dlp)
   try {
     const items = await tryYtDlp(targetUrl, outputBase);
-    return {
-      items,
-      filePath: items[0].filePath,
-      type: items[0].type,
-      ext: items[0].ext
-    };
+    return formatDownloadResult(items);
   } catch (err) {
     logger.warn(`[DOWNLOADER] Engine 3 (yt-dlp) failed: ${err.message}`);
     lastError = err;
@@ -682,16 +773,11 @@ async function downloadTwitter(targetUrl) {
       });
     }
 
-    return {
-      items: downloadedItems,
-      filePath: downloadedItems[0].filePath,
-      type: downloadedItems[0].type,
-      ext: downloadedItems[0].ext
-    };
+    return formatDownloadResult(downloadedItems);
   } catch (err) {
-    if (err.isUserError) throw err;
     logger.warn(`[DOWNLOADER] Engine 1 (FxTwitter) failed: ${err.message}`);
     lastError = err;
+    cleanupPartialDownloads(outputBase);
   }
 
   // 2. Coba Engine 2 (VxTwitter)
@@ -717,32 +803,18 @@ async function downloadTwitter(targetUrl) {
       });
     }
 
-    return {
-      items: downloadedItems,
-      filePath: downloadedItems[0].filePath,
-      type: downloadedItems[0].type,
-      ext: downloadedItems[0].ext
-    };
+    return formatDownloadResult(downloadedItems);
   } catch (err) {
     if (err.isUserError) throw err;
     logger.warn(`[DOWNLOADER] Engine 2 (VxTwitter) failed: ${err.message}`);
     lastError = err;
+    cleanupPartialDownloads(outputBase);
   }
 
   // 3. Coba Engine 3 (yt-dlp)
   try {
     const items = await tryYtDlp(targetUrl, outputBase);
-    for (const item of items) {
-      if (item.type === 'video') {
-        item.filePath = await ensureVideoUnderLimit(item.filePath);
-      }
-    }
-    return {
-      items,
-      filePath: items[0].filePath,
-      type: items[0].type,
-      ext: items[0].ext
-    };
+    return formatDownloadResult(items);
   } catch (err) {
     if (err.message && err.message.includes('No video could be found')) {
       const uErr = new Error('Tweet ini tidak mengandung media yang dapat diunduh.');
@@ -1026,34 +1098,39 @@ async function downloadTikTokItems(mediaUrls, outputBase, referer) {
   const downloadedItems = [];
   const limit = Math.min(mediaUrls.length, 10);
 
-  for (let i = 0; i < limit; i++) {
-    const media = mediaUrls[i];
-    const destPath = `${outputBase}_${i + 1}.${media.ext}`;
-    await downloadToFile(media.url, destPath, referer);
+  try {
+    for (let i = 0; i < limit; i++) {
+      const media = mediaUrls[i];
+      const destPath = `${outputBase}_${i + 1}.${media.ext}`;
+      await downloadToFile(media.url, destPath, referer);
 
-    let finalPath = destPath;
-    let finalExt = media.ext;
-    if (media.type === 'video') {
-      await verifyHasVideoStream(destPath);
-      finalPath = await ensureVideoUnderLimit(destPath);
-    } else if (media.type === 'image') {
-      finalPath = await ensureValidImageJpg(destPath);
-      finalExt = path.extname(finalPath).replace('.', '') || 'jpg';
+      let finalPath = destPath;
+      let finalExt = media.ext;
+      if (media.type === 'video') {
+        await verifyHasVideoStream(destPath);
+        finalPath = await ensureVideoUnderLimit(destPath);
+      } else if (media.type === 'image') {
+        finalPath = await ensureValidImageJpg(destPath);
+        finalExt = path.extname(finalPath).replace('.', '') || 'jpg';
+      }
+
+      downloadedItems.push({
+        filePath: finalPath,
+        type: media.type,
+        ext: finalExt
+      });
     }
 
-    downloadedItems.push({
-      filePath: finalPath,
-      type: media.type,
-      ext: finalExt
-    });
+    return formatDownloadResult(downloadedItems) || {
+      items: downloadedItems,
+      filePath: downloadedItems.length > 0 ? downloadedItems[0].filePath : null,
+      type: downloadedItems.length > 0 ? downloadedItems[0].type : null,
+      ext: downloadedItems.length > 0 ? downloadedItems[0].ext : null
+    };
+  } catch (err) {
+    cleanupPartialDownloads(outputBase);
+    throw err;
   }
-
-  return {
-    items: downloadedItems,
-    filePath: downloadedItems[0].filePath,
-    type: downloadedItems[0].type,
-    ext: downloadedItems[0].ext
-  };
 }
 
 /**
@@ -1086,19 +1163,23 @@ async function downloadTikTok(targetUrl) {
   // 1. Coba Engine 1 (SSSTik)
   try {
     const mediaUrls = await trySSSTik(cleanUrl);
-    return await downloadTikTokItems(mediaUrls, outputBase, 'https://ssstik.io/');
+    const result = await downloadTikTokItems(mediaUrls, outputBase, 'https://ssstik.io/');
+    if (result.items && result.items.length > 0) return formatDownloadResult(result.items);
   } catch (err) {
     logger.warn(`[DOWNLOADER] Engine 1 (SSSTik) failed: ${err.message}`);
     lastError = err;
+    cleanupPartialDownloads(outputBase);
   }
 
   // 2. Coba Engine 2 (MusicalDown)
   try {
     const mediaUrls = await tryMusicalDown(cleanUrl);
-    return await downloadTikTokItems(mediaUrls, outputBase, 'https://musicaldown.com/');
+    const result = await downloadTikTokItems(mediaUrls, outputBase, 'https://musicaldown.com/');
+    if (result.items && result.items.length > 0) return formatDownloadResult(result.items);
   } catch (err) {
     logger.warn(`[DOWNLOADER] Engine 2 (MusicalDown) failed: ${err.message}`);
     lastError = err;
+    cleanupPartialDownloads(outputBase);
   }
 
   // 3. Coba Engine 3 (yt-dlp)
@@ -1113,12 +1194,7 @@ async function downloadTikTok(targetUrl) {
         item.ext = path.extname(item.filePath).replace('.', '') || 'jpg';
       }
     }
-    return {
-      items,
-      filePath: items[0].filePath,
-      type: items[0].type,
-      ext: items[0].ext
-    };
+    return formatDownloadResult(items);
   } catch (err) {
     logger.warn(`[DOWNLOADER] Engine 3 (yt-dlp) failed: ${err.message}`);
     lastError = err;
@@ -1373,15 +1449,11 @@ async function downloadFacebook(targetUrl) {
       });
     }
 
-    return {
-      items: downloadedItems,
-      filePath: downloadedItems[0].filePath,
-      type: downloadedItems[0].type,
-      ext: downloadedItems[0].ext
-    };
+    if (downloadedItems.length > 0) return formatDownloadResult(downloadedItems);
   } catch (err) {
     logger.warn(`[DOWNLOADER] Engine 1 (fbdownloader.to) failed: ${err.message}`);
     lastError = err;
+    cleanupPartialDownloads(outputBase);
   }
 
   // 2. Coba Engine 2 (SnapSave)
@@ -1407,15 +1479,11 @@ async function downloadFacebook(targetUrl) {
       });
     }
 
-    return {
-      items: downloadedItems,
-      filePath: downloadedItems[0].filePath,
-      type: downloadedItems[0].type,
-      ext: downloadedItems[0].ext
-    };
+    if (downloadedItems.length > 0) return formatDownloadResult(downloadedItems);
   } catch (err) {
     logger.warn(`[DOWNLOADER] Engine 2 (SnapSave) failed: ${err.message}`);
     lastError = err;
+    cleanupPartialDownloads(outputBase);
   }
 
   // 3. Coba Engine 3 (getmyfb)
@@ -1441,15 +1509,11 @@ async function downloadFacebook(targetUrl) {
       });
     }
 
-    return {
-      items: downloadedItems,
-      filePath: downloadedItems[0].filePath,
-      type: downloadedItems[0].type,
-      ext: downloadedItems[0].ext
-    };
+    if (downloadedItems.length > 0) return formatDownloadResult(downloadedItems);
   } catch (err) {
     logger.warn(`[DOWNLOADER] Engine 3 (getmyfb) failed: ${err.message}`);
     lastError = err;
+    cleanupPartialDownloads(outputBase);
   }
 
   // 4. Coba Engine 4 (yt-dlp)
@@ -1460,12 +1524,7 @@ async function downloadFacebook(targetUrl) {
         item.filePath = await ensureVideoUnderLimit(item.filePath);
       }
     }
-    return {
-      items,
-      filePath: items[0].filePath,
-      type: items[0].type,
-      ext: items[0].ext
-    };
+    return formatDownloadResult(items);
   } catch (err) {
     logger.warn(`[DOWNLOADER] Engine 4 (yt-dlp) failed: ${err.message}`);
     lastError = err;

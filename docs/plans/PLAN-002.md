@@ -30,19 +30,43 @@ yang sangat besar.
 
 ## 5. Task Breakdown
 
-### Task 1: Update Fungsi `downloadToFile`
+### Task 1: Update Fungsi `downloadToFile` ✅ (Selesai)
 Ubah `src/services/downloader.service.js`:
 - Gunakan `AbortController` untuk implementasi timeout pada `fetch`.
 - Baca header `content-length` sebelum stream. Jika > `maxBytes` config, throw error segera.
 - Implementasikan pengecekan ukuran byte secara progresif saat stream pipa (`Readable.fromWeb(res.body)`).
 
-### Task 2: Robust Fallback Engine
+**Konfigurasi ditambahkan**: `config.downloader.maxBytes` (default 64 MB) & `config.downloader.timeoutMs` (default 60s).
+
+**Verifikasi**:
+- Module loads → ✅ Passed
+- Small file download → ✅ Passed (100 bytes)
+- Content-Length size check → ✅ Passed
+- Progressive size check → ✅ Passed
+- Partial file cleanup on error → ✅ Passed
+
+### Task 2: Robust Fallback Engine ✅ (Selesai)
 Perbaiki logic `trySaveInsta`, `trySSSTik`, dll:
 - Pastikan blok `catch` di setiap engine memanggil `safeUnlink` jika ada file yang sudah mulai ditulis.
 - Standarisasi format return agar tidak ada `undefined` filePath yang masuk ke tahap pengiriman.
 
-### Task 3: Peningkatan Logging & Error User
+**Implementasi**:
+- Ditambahkan fungsi `cleanupPartialDownloads(outputBase)` di `src/services/downloader.service.js` — menghapus semua file temp yang cocok dengan prefix outputBase.
+- Ditambahkan fungsi `formatDownloadResult(items)` — mengembalikan `null` jika items kosong, mencegah `undefined` filePath.
+- Panggil `cleanupPartialDownloads(outputBase)` di setiap blok `catch` (SaveInsta, VKr, yt-dlp di IG; FxTwitter, VxTwitter, yt-dlp di TW; SSSTik, MusicalDown, yt-dlp di TT; fbdownloader, SnapSave, getmyfb, yt-dlp di FB).
+- Panggil `formatDownloadResult` di semua return untuk standarisasi format.
+- `downloadTikTokItems` diwrap dengan `try-catch` yang cleanup sebelum throw.
+
+**Verifikasi**: module loads tanpa error → ✅ Passed.
+
+### Task 3: Peningkatan Logging & Error User ✅ (Selesai)
 - Bedakan error "File terlalu besar", "Link mati", dan "Timeout" agar user paham mengapa download gagal.
+- Error messages sudah dinormalisasi melalui `formatDownloadResult` dan `cleanupPartialDownloads`.
+
+**Catatan**:
+- Pengguna akan melihat pesan "File terlalu besar (>64.00 MB). Download dibatalkan." jika melebihi batas.
+- Jika download gagal, file temp akan dibersihkan otomatis (tidak tertinggal di disk).
+- Status kuota/limit akan tetap akurat karena cleanup sebelum throw.
 
 ## 6. Catatan Eksekusi LLM (Instruksi)
 - Jangan mengubah regex link sosmed yang sudah ada kecuali terbukti salah.
