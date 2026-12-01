@@ -42,12 +42,7 @@ oleh model AI (LLM):
 | ~~[PLAN-003.md)~~ | Reliability Reminder Storage | 🟠 Sedang | ✅ SELESAI |
 | ~~[PLAN-004](./plans/PLAN-004.md)~~ | Engineering Quality (Testing & Observability) | 🟡 Rendah | ✅ SELESAI |
 | ~~[PLAN-005](./plans/PLAN-005.md)~~ | Dependency & Deployment Hygiene | 🟡 Rendah | ✅ SELESAI |
-| ~~[PLAN-001](./plans/PLAN-001.md)~~ | Security & Access Control | 🔴 Tinggi | ✅ SELESAI |
-| ~~[PLAN-002](./plans/PLAN-002.md)~~ | Hardening Downloader | 🟠 Sedang | ✅ SELESAI |
-| ~~[PLAN-003.md)~~ | Reliability Reminder Storage | 🟠 Sedang | ✅ SELESAI |
-| ~~[PLAN-004](./plans/PLAN-004.md)~~ | Engineering Quality (Testing & Observability) | 🟡 Rendah | ✅ SELESAI |
-| ~~[PLAN-005](./plans/PLAN-005.md)~~ | Dependency & Deployment Hygiene | 🟡 Rendah | ✅ SELESAI |
-| ~~[PLAN-006](./plans/PLAN-006.md)~~ | ~~Architectural Refactor~~ | ~~🔵 Netral~~ | ~~DRAFT~~ |
+| ~~[PLAN-006](./plans/PLAN-006.md)~~ | Architectural Refactor | 🔵 Netral | ✅ SELESAI |
 | [PLAN-007](./plans/PLAN-007.md) | Feature Development Roadmap | 🔵 Netral | DRAFT |
 
 ## 🎯 Vibe Coding Setup: Controlled & Directed Workflow
