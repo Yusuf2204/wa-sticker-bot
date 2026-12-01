@@ -10,6 +10,19 @@ dan project ini mengikuti [Semantic Versioning](https://semver.org/spec/v2.0.0.h
 ## [Unreleased]
 
 ### Added
+- **PLAN-004: Engineering Quality** (Prioritas: Rendah)
+  - **Task 1**: Setup Testing
+    - Setup `jest` dan `supertest` di environment pengembangan
+    - Konfigurasi `jest.config.js` untuk unit testing di Node.js
+    - Implementasi unit test pertama: `tests/time.test.js` (23 skenario uji mencakup `parseReminderTime`, `formatRemaining`, dan `formatTargetDate`)
+  - **Task 2**: Structured Logging
+    - Implementasi `winston` untuk structured logging (JSON) ke file `logs/app.log`.
+    - Wrapper fungsi logger tetap kompatibel dengan API lama.
+    - ProtokolError difilter agar tidak mengotori log kritis.
+  - **Task 3**: Linting
+    - Menambahkan `eslint` dengan konfigurasi flat config di `eslint.config.js`.
+    - Menambahkan skrip `npm run lint` di `package.json`.
+
 - **PLAN-003: Reliability Reminder Storage** (Prioritas: Sedang)
   - **Task 1**: Atomic Save di `src/services/reminder.service.js`
     - Implementasi `atomicWriteSync(filePath, content)` helper
@@ -65,6 +78,9 @@ dan project ini mengikuti [Semantic Versioning](https://semver.org/spec/v2.0.0.h
 - `docs/plans/PLAN-001.md`: Update status task ke ✅ Selesai
 - `docs/plans/PLAN-002.md`: Update status task ke ✅ Selesai
 - `docs/plans/PLAN-003.md`: Update status task ke ✅ Selesai
+- `docs/plans/PLAN-004.md`: Update status task ke ✅ Selesai
+- `jest.config.js`: Konfigurasi Jest untuk unit testing
+- `tests/time.test.js`: Unit test untuk `src/utils/time.util.js`
 
 ### Security
 - Mencegah akses bot dari nomor yang tidak terdaftar (mode allowlist)

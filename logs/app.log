@@ -1,0 +1,4 @@
+{"level":"info","message":"TEST_INFO_OK","service":"wa-sticker-bot","timestamp":"2026-12-01 15:50:13.905"}
+{"level":"warn","message":"TEST_WARN_OK","service":"wa-sticker-bot","timestamp":"2026-12-01 15:50:13.907"}
+{"level":"error","message":"TEST_ERROR_OK","service":"wa-sticker-bot","timestamp":"2026-12-01 15:50:13.907"}
+{"level":"debug","message":"TEST_DEBUG_OK","service":"wa-sticker-bot","timestamp":"2026-12-01 15:50:13.907"}
