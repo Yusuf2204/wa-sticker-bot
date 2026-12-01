@@ -1,7 +1,7 @@
 # =========================
 # BASE IMAGE (NODE BOOKWORM)
 # =========================
-FROM node:18-bookworm
+FROM node:20-bookworm
 
 # =========================
 # SYSTEM DEPENDENCIES
@@ -32,8 +32,8 @@ RUN apt-get update && apt-get install -y \
   --no-install-recommends \
   && rm -rf /var/lib/apt/lists/*
 
-# Install yt-dlp
-RUN curl -sL https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp -o /usr/local/bin/yt-dlp && chmod a+rx /usr/local/bin/yt-dlp
+# Install yt-dlp (pinned version)
+RUN curl -sL https://github.com/yt-dlp/yt-dlp/releases/download/2026.11.23/yt-dlp -o /usr/local/bin/yt-dlp && chmod a+rx /usr/local/bin/yt-dlp
 
 
 # =========================

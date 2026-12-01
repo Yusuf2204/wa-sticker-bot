@@ -10,6 +10,18 @@ dan project ini mengikuti [Semantic Versioning](https://semver.org/spec/v2.0.0.h
 ## [Unreleased]
 
 ### Added
+- **PLAN-005: Dependency & Deployment Hygiene**
+  - **Task 1**: Update Dockerfile
+    - Upgrade base image dari `node:18-bookworm` ke `node:20-bookworm`.
+    - Pin versi `yt-dlp` ke release stabil `2026.11.23` untuk menghindari breaking changes upstream.
+  - **Task 2**: Perbarui README.md
+    - Koreksi concurrency default (2 vs 10) sesuai `bot.config.js`.
+    - Tambah command `!reminder tz` pada tabel command.
+  - **Task 3**: Audit Dependensi
+    - Menjalankan `npm audit` menemukan 33 vulnerability (22 moderate, 11 high).
+    - Semua fix yang tersedia memerlukan downgrade/upgrade major version (whatsapp-web.js 1.34.6, uuid 14.0.3, zod 4.x).
+    - Untuk menghindari breaking changes pada API bot, dependensi tetap tidak diubah (status *known issue*, akan di revisi pada rilis major selanjutnya).
+
 - **PLAN-004: Engineering Quality** (Prioritas: Rendah)
   - **Task 1**: Setup Testing
     - Setup `jest` dan `supertest` di environment pengembangan

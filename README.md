@@ -44,7 +44,7 @@ A multi-purpose bot designed for high reliability: automatically converts **imag
   * **Persistent JSON Storage** (`data/reminders.json`) with auto-recovery of missed timers after restart.
 
 ### ⚙️ Production Reliability & Architecture
-* ✅ **Queue System (`p-queue`)** with concurrent processing (`10 jobs`) to prevent CPU spikes.
+* ✅ **Queue System (`p-queue`)** with concurrent processing (`2 jobs`) to prevent CPU spikes.
 * ✅ **Rate Limiting** per user with reset timers and quota alerts.
 * ✅ **Auto Cleanup** of temporary media (`temp/`) after 20 seconds.
 * ✅ **Automated Lock Recovery** (Cleans stale Chromium `SingletonLock`, `SingletonCookie`, `SingletonSocket` on startup).
@@ -75,7 +75,7 @@ A multi-purpose bot designed for high reliability: automatically converts **imag
 | `!tw` | `!twitter`, `!x` | Download video, GIF, or photo from Twitter / X | `!tw https://x.com/user/status/xxxx` |
 | `!tt` | `!tiktok` | Download video (No Watermark) or photo slide | `!tt https://vt.tiktok.com/xxxx/` |
 | `!fb` | `!facebook` | Download video (Reels/Watch) or photo from Facebook | `!fb https://www.facebook.com/watch?v=xxxx` |
-| `!remind` | `!reminder` | Set automated reminder (max 24h, list, cancel) | `!remind 15m Istirahat` / `!remind list` |
+| `!remind` | `!reminder` | Set automated reminder (max 24h, list, cancel, tz) | `!remind 15m Istirahat` / `!remind list` / `!remind tz wib` |
 | `!help` | - | Display interactive help menu | `!help` |
 
 > 💡 **Pro-tip:** Every media downloaded via `!ig`, `!tw`, `!tt`, or `!fb` can be instantly turned into a WhatsApp sticker by simply replying to the bot's media with `!sticker`!
