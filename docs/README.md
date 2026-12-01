@@ -9,7 +9,6 @@ Folder ini berisi **plan pengembangan & perbaikan risiko** untuk project
 docs/
 ├── README.md                     # Indeks & panduan kerja plan ini
 └── plans/
-    ├── PLAN-005.md               # Dependency & Deployment Hygiene
     ├── PLAN-006.md               # Architectural Refactor
     ├── PLAN-007.md               # Feature Development Roadmap
     ├── PLAN-008.md               # (lihat isi file)
@@ -18,7 +17,7 @@ docs/
     └── PLAN-011.md               # (lihat isi file)
 ```
 
-> PLAN-001 s/d PLAN-004 telah selesai dikerjakan dan dihapus dari folder plans.
+> PLAN-001 s/d PLAN-005 telah selesai dikerjakan dan dihapus dari folder plans.
 > Hasil pengerjaan dicatat di CHANGELOG.md.
 
 ## Membaca Plan
@@ -43,7 +42,7 @@ oleh model AI (LLM):
 | ~~[PLAN-002](./plans/PLAN-002.md)~~ | Hardening Downloader | 🟠 Sedang | ✅ SELESAI |
 | ~~[PLAN-003.md)~~ | Reliability Reminder Storage | 🟠 Sedang | ✅ SELESAI |
 | ~~[PLAN-004](./plans/PLAN-004.md)~~ | Engineering Quality (Testing & Observability) | 🟡 Rendah | ✅ SELESAI |
-| [PLAN-005](./plans/PLAN-005.md) | Dependency & Deployment Hygiene | 🟡 Rendah | DRAFT |
+| ~~[PLAN-005](./plans/PLAN-005.md)~~ | Dependency & Deployment Hygiene | 🟡 Rendah | ✅ SELESAI |
 | [PLAN-006](./plans/PLAN-006.md) | Architectural Refactor | 🔵 Netral | DRAFT |
 | [PLAN-007](./plans/PLAN-007.md) | Feature Development Roadmap | 🔵 Netral | DRAFT |
 
