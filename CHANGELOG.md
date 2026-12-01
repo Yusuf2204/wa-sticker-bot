@@ -10,6 +10,19 @@ dan project ini mengikuti [Semantic Versioning](https://semver.org/spec/v2.0.0.h
 ## [Unreleased]
 
 ### Added
+- **PLAN-002: Hardening Downloader** (Prioritas: Sedang)
+  - **Task 1**: Konfigurasi & Fungsi `downloadToFile` di `src/services/downloader.service.js`
+    - Implementasi `AbortController` (timeout 60s)
+    - Validasi `Content-Length` (max 64MB)
+    - Pengecekan ukuran progresif saat stream
+  - **Task 2**: Robust Fallback Engine
+    - Implementasi `cleanupPartialDownloads(outputBase)`
+    - Standarisasi return result dengan `formatDownloadResult`
+    - Perbaikan `try-catch` di semua engine fallback (SaveInsta, VKr, yt-dlp, FxTwitter, VxTwitter, SSSTik, MusicalDown, fbdownloader, SnapSave, getmyfb)
+  - **Task 3**: Peningkatan Logging & Error User
+    - Pesan error deskriptif (File terlalu besar, Timeout, dll)
+    - Cleanup otomatis file temp parsial pada error
+
 - **PLAN-001: Security & Access Control** (Prioritas: Tinggi)
   - **Task 1**: Konfigurasi keamanan di `src/config/bot.config.js`
     - `security.allowlist.mode` (`'off'`/`'on'`)
@@ -31,16 +44,18 @@ dan project ini mengikuti [Semantic Versioning](https://semver.org/spec/v2.0.0.h
     - Block protokol non-http/https
 
 ### Changed
-- `src/config/bot.config.js`: Tambah block `security`
+- `src/config/bot.config.js`: Tambah block `security` dan `downloader`
 - `src/handlers/message.handler.js`: Import & gunakan `accessControlService`
-- `src/services/downloader.service.js`: Import `accessControlService`, validasi URL di 4 fungsi download utama
+- `src/services/downloader.service.js`: Import `accessControlService`, refactor `downloadToFile` & engine fallback, validasi URL di 4 fungsi download
 - `docs/plans/PLAN-001.md`: Update status task ke ✅ Selesai
+- `docs/plans/PLAN-002.md`: Update status task ke ✅ Selesai
 
 ### Security
 - Mencegah akses bot dari nomor yang tidak terdaftar (mode allowlist)
 - Melindungi resource server dengan rate limit download per-user
 - Mencegah SSRF / domain spoofing via validasi hostname ketat
 - Admin bypass untuk monitoring & maintenance
+- Proteksi disk penuh/hang dari file download berukuran besar/timeout dengan limit progresif & cleanup parsial.
 
 ---
 
