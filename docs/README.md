@@ -9,14 +9,13 @@ Folder ini berisi **plan pengembangan & perbaikan risiko** untuk project
 docs/
 ├── README.md                     # Indeks & panduan kerja plan ini
 └── plans/
-    ├── PLAN-007.md               # Feature Development Roadmap
     ├── PLAN-008.md               # (lihat isi file)
     ├── PLAN-009.md               # (lihat isi file)
     ├── PLAN-010.md               # (lihat isi file)
     └── PLAN-011.md               # (lihat isi file)
 ```
 
-> PLAN-001 s/d PLAN-006 telah selesai dikerjakan dan dihapus dari folder plans.
+> PLAN-001 s/d PLAN-007 telah selesai dikerjakan dan dihapus dari folder plans.
 > Hasil pengerjaan dicatat di CHANGELOG.md.
 
 ## Membaca Plan

@@ -6,3 +6,8 @@ data/
 temp/*
 !temp/.gitkeep
 *.tar.gz
+
+# Logs
+app.log
+*.log
+logs/
