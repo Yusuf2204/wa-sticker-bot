@@ -4,10 +4,10 @@ const { downloadInstagram } = require('../services/downloader.service');
 const { deleteAfter } = require('../utils/cleanup.util');
 const logger = require('../utils/logger.util');
 
-const IG_REGEX = /https?:\/\/(?:www\.)?instagram\.com\/(?:p|reel|reels|tv|share)\/[a-zA-Z0-9_\-\.]+/i;
+const IG_REGEX = /https?:\/\/(?:www\.)?instagram\.com\/(?:p|reel|reels|tv|share)\/[a-zA-Z0-9_.-]+/i;
 
 module.exports = {
-  async execute({ msg, client, args = [] }) {
+  async execute({ msg, client: _client, args = [] }) {
     let targetUrl = null;
 
     // 1. Cari URL dari argumen perintah
@@ -46,7 +46,7 @@ module.exports = {
     let statusMsg = null;
     try {
       statusMsg = await msg.reply('⏳ *Sedang memproses dan mengunduh media Instagram...*\n_Mohon tunggu sebentar._');
-    } catch (_) {}
+    } catch {}
 
     try {
       logger.info(`[IG] Starting download for: ${targetUrl}`);
@@ -87,14 +87,14 @@ module.exports = {
       if (statusMsg) {
         try {
           await statusMsg.delete(true);
-        } catch (_) {}
+        } catch {}
       }
     } catch (err) {
       logger.error(`[IG] Error downloading: ${err.message}`);
       if (statusMsg) {
         try {
           await statusMsg.delete(true);
-        } catch (_) {}
+        } catch {}
       }
       await msg.reply(`❌ *Gagal Mengunduh:*\n\n${err.message}`);
     }

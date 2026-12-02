@@ -8,7 +8,7 @@ const TWITTER_REGEX =
   /https?:\/\/(?:(?:www|mobile)\.)?(?:twitter\.com|x\.com)\/(?:#!\/)?[a-zA-Z0-9_]+\/status\/[0-9]+/i;
 
 module.exports = {
-  async execute({ msg, client, args = [] }) {
+  async execute({ msg, client: _client, args = [] }) {
     let targetUrl = null;
 
     // 1. Cari URL dari argumen perintah
@@ -47,7 +47,7 @@ module.exports = {
     let statusMsg = null;
     try {
       statusMsg = await msg.reply('⏳ *Sedang memproses dan mengunduh media Twitter/X...*\n_Mohon tunggu sebentar._');
-    } catch (_) {}
+    } catch {}
 
     try {
       logger.info(`[TW] Starting download for: ${targetUrl}`);
@@ -88,14 +88,14 @@ module.exports = {
       if (statusMsg) {
         try {
           await statusMsg.delete(true);
-        } catch (_) {}
+        } catch {}
       }
     } catch (err) {
       logger.error(`[TW] Error downloading: ${err.message}`);
       if (statusMsg) {
         try {
           await statusMsg.delete(true);
-        } catch (_) {}
+        } catch {}
       }
       await msg.reply(`❌ *Gagal Mengunduh:*\n\n${err.message}`);
     }

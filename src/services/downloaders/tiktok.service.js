@@ -1,9 +1,12 @@
 const fs = require('fs');
 const path = require('path');
+const crypto = require('crypto');
 const logger = require('../../utils/logger.util');
 const config = require('../../config/bot.config');
 const accessControlService = require('../accessControl.service');
 const base = require('./base.service');
+
+const uuidv4 = () => crypto.randomUUID();
 
 const USER_AGENT =
   'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/138.0.0.0 Safari/537.36';
@@ -337,7 +340,7 @@ async function downloadTikTok(targetUrl) {
   const fileId = uuidv4();
   const outputBase = path.join(tempDir, `tt_${fileId}`);
 
-  let lastError = null;
+  let lastError;
 
   // 1. Coba Engine 1 (SSSTik)
   try {
@@ -346,7 +349,6 @@ async function downloadTikTok(targetUrl) {
     if (result.items && result.items.length > 0) return base.formatDownloadResult(result.items);
   } catch (err) {
     logger.warn(`[DOWNLOADER] Engine 1 (SSSTik) failed: ${err.message}`);
-    lastError = err;
     base.cleanupPartialDownloads(outputBase);
   }
 
@@ -357,7 +359,6 @@ async function downloadTikTok(targetUrl) {
     if (result.items && result.items.length > 0) return base.formatDownloadResult(result.items);
   } catch (err) {
     logger.warn(`[DOWNLOADER] Engine 2 (MusicalDown) failed: ${err.message}`);
-    lastError = err;
     base.cleanupPartialDownloads(outputBase);
   }
 

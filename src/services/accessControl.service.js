@@ -188,7 +188,7 @@ class AccessControlService {
     let parsed;
     try {
       parsed = new URL(url);
-    } catch (err) {
+    } catch {
       return { valid: false, reason: 'URL tidak valid.' };
     }
 

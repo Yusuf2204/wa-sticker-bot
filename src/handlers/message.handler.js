@@ -121,7 +121,7 @@ async function handleMessage({ msg, client }) {
         if (ended.statusMsg) {
           try {
             await ended.statusMsg.delete(true);
-          } catch (_) {}
+          } catch {}
         }
         await msg.reply(
           `✅ *Sesi Batch Stiker Ditutup.*\n` +
@@ -152,7 +152,7 @@ async function handleStickerBatchCommand({ msg, client, command, args, batchKey,
       if (ended.statusMsg) {
         try {
           await ended.statusMsg.delete(true);
-        } catch (_) {}
+        } catch {}
       }
       return msg.reply(
         `✅ *Sesi Batch Stiker Ditutup.*\n` +
@@ -199,7 +199,7 @@ async function handleStickerBatchCommand({ msg, client, command, args, batchKey,
         if (expiredSession.statusMsg) {
           try {
             await expiredSession.statusMsg.delete(true);
-          } catch (_) {}
+          } catch {}
         }
       }
     });
@@ -253,7 +253,7 @@ async function handleStickerBatchCommand({ msg, client, command, args, batchKey,
             expiredSession.chatId,
             `⏱️ *Sesi Batch Stiker Berakhir.* (${expiredSession.processedCount}/${expiredSession.max} stiker diproses).`
           );
-        } catch (_) {}
+        } catch {}
       }
     }
   });
@@ -275,7 +275,7 @@ async function handleBatchMediaItem({ msg, client, command, batchKey, userId }) 
     if (ended?.statusMsg) {
       try {
         await ended.statusMsg.delete(true);
-      } catch (_) {}
+      } catch {}
     }
     const status = rateLimitService.getStatus(userId);
     return msg.reply(
@@ -299,7 +299,7 @@ async function handleBatchMediaItem({ msg, client, command, batchKey, userId }) 
         if (session.statusMsg) {
           try {
             await session.statusMsg.delete(true);
-          } catch (_) {}
+          } catch {}
         }
 
         if (session.mode === 'interactive' || index > 1) {
@@ -397,7 +397,7 @@ async function handleStickerCommand({ msg, client, command, args }) {
         if (statusMsg) {
           try {
             await statusMsg.delete(true);
-          } catch (_) {}
+          } catch {}
         }
         throw error;
       }

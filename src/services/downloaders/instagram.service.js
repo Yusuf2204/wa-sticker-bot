@@ -1,8 +1,6 @@
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
-const { execFile } = require('child_process');
-const { promisify } = require('util');
 
 const logger = require('../../utils/logger.util');
 const config = require('../../config/bot.config');
@@ -10,10 +8,10 @@ const accessControlService = require('../accessControl.service');
 const base = require('./base.service');
 
 const uuidv4 = () => crypto.randomUUID();
-const execFileAsync = promisify(execFile);
 
 const USER_AGENT =
   'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/138.0.0.0 Safari/537.36';
+
 
 /**
  * Engine 1: SaveInsta scraper
@@ -193,8 +191,8 @@ async function downloadInstagram(targetUrl) {
   const fileId = uuidv4();
   const outputBase = path.join(tempDir, `ig_${fileId}`);
 
-  let lastError = null;
-  let downloadedItems = [];
+  let lastError;
+  let downloadedItems;
 
   // 1. Coba Engine 1 (SaveInsta)
   try {
@@ -214,7 +212,6 @@ async function downloadInstagram(targetUrl) {
     if (downloadedItems.length > 0) return base.formatDownloadResult(downloadedItems);
   } catch (err) {
     logger.warn(`[DOWNLOADER] Engine 1 (SaveInsta) failed: ${err.message}`);
-    lastError = err;
     base.cleanupPartialDownloads(outputBase);
   }
 
@@ -236,7 +233,6 @@ async function downloadInstagram(targetUrl) {
     if (downloadedItems.length > 0) return base.formatDownloadResult(downloadedItems);
   } catch (err) {
     logger.warn(`[DOWNLOADER] Engine 2 (VKr) failed: ${err.message}`);
-    lastError = err;
     base.cleanupPartialDownloads(outputBase);
   }
 
