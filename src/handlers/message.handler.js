@@ -13,6 +13,7 @@ const tw = require('../commands/tw');
 const tt = require('../commands/tt');
 const fb = require('../commands/fb');
 const reminder = require('../commands/reminder');
+const admin = require('../commands/admin');
 
 const COMMANDS = {
   sticker,
@@ -28,7 +29,9 @@ const COMMANDS = {
   facebook: fb,
   reminder,
   remind: reminder,
-  ingatkan: reminder
+  ingatkan: reminder,
+  stats: admin,
+  admin
 };
 
 async function handleMessage({ msg, client }) {

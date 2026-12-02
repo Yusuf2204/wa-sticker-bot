@@ -76,6 +76,7 @@ A multi-purpose bot designed for high reliability: automatically converts **imag
 | `!tt` | `!tiktok` | Download video (No Watermark) or photo slide | `!tt https://vt.tiktok.com/xxxx/` |
 | `!fb` | `!facebook` | Download video (Reels/Watch) or photo from Facebook | `!fb https://www.facebook.com/watch?v=xxxx` |
 | `!remind` | `!reminder` | Set automated reminder (max 24h, list, cancel, tz) | `!remind 15m Istirahat` / `!remind list` / `!remind tz wib` |
+| `!stats` | `!admin` | Show bot usage statistics (admin only) | `!stats` |
 | `!help` | - | Display interactive help menu | `!help` |
 
 > 💡 **Pro-tip:** Every media downloaded via `!ig`, `!tw`, `!tt`, or `!fb` can be instantly turned into a WhatsApp sticker by simply replying to the bot's media with `!sticker`!
