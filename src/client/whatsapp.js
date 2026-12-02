@@ -14,7 +14,7 @@ function cleanupSingletonLocks() {
       // Gunakan unlinkSync langsung (tanpa existsSync karena SingletonLock adalah broken symlink)
       fs.unlinkSync(filePath);
       logger.info(`Removed stale Chromium lock: ${file}`);
-    } catch (err) {
+    } catch {
       // Abaikan jika file memang tidak ada
     }
   });
@@ -57,7 +57,7 @@ async function dismissModals(pupPage) {
     if (result && result.length > 0) {
       logger.info(`[MODAL] Dismissed popup: ${result.join(', ')}`);
     }
-  } catch (err) {
+  } catch {
     // ignore
   }
 }
@@ -120,7 +120,7 @@ function initWhatsApp() {
         if (client.pupPage && !client.pupPage.isClosed()) {
           await dismissModals(client.pupPage);
         }
-      } catch (_) {}
+      } catch {}
     }, 15000);
   });
 

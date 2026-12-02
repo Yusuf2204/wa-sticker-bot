@@ -6,8 +6,7 @@ const fs = require('fs');
 function safeUnlink(filePath) {
   if (!filePath) return;
 
-  fs.unlink(filePath, err => {
-  });
+  fs.unlink(filePath, () => {});
 }
 
 /**

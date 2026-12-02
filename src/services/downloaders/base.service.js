@@ -1,7 +1,5 @@
 const fs = require('fs');
 const path = require('path');
-const crypto = require('crypto');
-const vm = require('vm');
 const { execFile } = require('child_process');
 const { promisify } = require('util');
 const { finished } = require('stream/promises');
@@ -9,20 +7,11 @@ const { finished } = require('stream/promises');
 const logger = require('../../utils/logger.util');
 const config = require('../../config/bot.config');
 
-const uuidv4 = () => crypto.randomUUID();
 const execFileAsync = promisify(execFile);
 
-const USER_AGENT =
-  'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/138.0.0.0 Safari/537.36';
 
-const TWITTER_REGEX =
-  /https?:\/\/(?:(?:www|mobile)\.)?(?:twitter\.com|x\.com)\/(?:#!\/)?([a-zA-Z0-9_]+)\/status\/([0-9]+)/i;
 
-const TIKTOK_REGEX =
-  /https?:\/\/(?:(?:www|m|vt|vm|t)\.)?tiktok\.com\/[^\s]+/i;
 
-const FACEBOOK_REGEX =
-  /https?:\/\/(?:(?:www|m|web|fb)\.)?(?:facebook\.com|fb\.watch)\/[^\s]+/i;
 
 /**
  * Download file from URL to disk
@@ -47,7 +36,7 @@ async function downloadToFile(url, destPath, referer) {
   } catch (err) {
     clearTimeout(timeoutId);
     if (err.name === 'AbortError') {
-      throw new Error('Download timeout: waktu pengunduhan melebihi batas.');
+      throw new Error('Download timeout: waktu pengunduhan melebihi batas.', { cause: err });
     }
     throw err;
   }
@@ -105,7 +94,7 @@ async function downloadToFile(url, destPath, referer) {
     // Bersihkan file parsial
     try { fs.unlinkSync(destPath); } catch (_) {}
     if (err.name === 'AbortError' || controller.signal.aborted) {
-      throw new Error('Download timeout: waktu pengunduhan melebihi batas.');
+      throw new Error('Download timeout: waktu pengunduhan melebihi batas.', { cause: err });
     }
     throw err;
   }
@@ -303,7 +292,7 @@ async function tryYtDlp(targetUrl, outputBase) {
     }
   } catch (err) {
     cleanupPartialDownloads(outputBase);
-    throw new Error(`yt-dlp failed: ${err.message}`);
+    throw new Error(`yt-dlp failed: ${err.message}`, { cause: err });
   }
 
   cleanupPartialDownloads(outputBase);

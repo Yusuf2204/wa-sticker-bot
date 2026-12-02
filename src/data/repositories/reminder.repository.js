@@ -51,11 +51,11 @@ class ReminderRepository {
       fs.writeFileSync(tmpPath, content, 'utf8');
       try {
         if (fs.existsSync(this.dataFile)) fs.renameSync(this.dataFile, bakPath);
-      } catch (_) {}
+      } catch {}
       fs.renameSync(tmpPath, this.dataFile);
-      try { if (fs.existsSync(bakPath)) fs.unlinkSync(bakPath); } catch (_) {}
+      try { if (fs.existsSync(bakPath)) fs.unlinkSync(bakPath); } catch {}
     } catch (err) {
-      try { if (fs.existsSync(tmpPath)) fs.unlinkSync(tmpPath); } catch (_) {}
+      try { if (fs.existsSync(tmpPath)) fs.unlinkSync(tmpPath); } catch {}
       logger.error(`[REMINDER-REPO] Failed to save reminders: ${err.message}`);
       throw err;
     }

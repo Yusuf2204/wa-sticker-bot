@@ -1,9 +1,12 @@
 const fs = require('fs');
 const path = require('path');
+const crypto = require('crypto');
 const logger = require('../../utils/logger.util');
 const config = require('../../config/bot.config');
 const accessControlService = require('../accessControl.service');
 const base = require('./base.service');
+
+const uuidv4 = () => crypto.randomUUID();
 
 const USER_AGENT =
   'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/138.0.0.0 Safari/537.36';
@@ -199,7 +202,7 @@ async function downloadTwitter(targetUrl) {
   const fileId = uuidv4();
   const outputBase = path.join(tempDir, `tw_${fileId}`);
 
-  let lastError = null;
+  let lastError;
 
   // 1. Coba Engine 1 (FxTwitter)
   try {
@@ -227,7 +230,6 @@ async function downloadTwitter(targetUrl) {
     return base.formatDownloadResult(downloadedItems);
   } catch (err) {
     logger.warn(`[DOWNLOADER] Engine 1 (FxTwitter) failed: ${err.message}`);
-    lastError = err;
     base.cleanupPartialDownloads(outputBase);
   }
 
@@ -258,7 +260,6 @@ async function downloadTwitter(targetUrl) {
   } catch (err) {
     if (err.isUserError) throw err;
     logger.warn(`[DOWNLOADER] Engine 2 (VxTwitter) failed: ${err.message}`);
-    lastError = err;
     base.cleanupPartialDownloads(outputBase);
   }
 

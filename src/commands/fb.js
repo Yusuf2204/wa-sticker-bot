@@ -8,7 +8,7 @@ const FACEBOOK_REGEX =
   /https?:\/\/(?:(?:www|m|web|fb)\.)?(?:facebook\.com|fb\.watch)\/[^\s]+/i;
 
 module.exports = {
-  async execute({ msg, client, args = [] }) {
+  async execute({ msg, client: _client, args = [] }) {
     let targetUrl = null;
 
     // 1. Cari URL dari argumen perintah
@@ -29,8 +29,8 @@ module.exports = {
             targetUrl = match[0];
           }
         }
-      } catch (err) {
-        logger.warn(`[FB] Failed to get quoted message: ${err.message}`);
+      } catch (_err) {
+        logger.warn(`[FB] Failed to get quoted message: ${_err.message}`);
       }
     }
 
@@ -47,7 +47,7 @@ module.exports = {
     let statusMsg = null;
     try {
       statusMsg = await msg.reply('⏳ *Sedang memproses dan mengunduh media Facebook...*\n_Mohon tunggu sebentar._');
-    } catch (_) {}
+    } catch {}
 
     try {
       logger.info(`[FB] Starting download for: ${targetUrl}`);
@@ -88,14 +88,14 @@ module.exports = {
       if (statusMsg) {
         try {
           await statusMsg.delete(true);
-        } catch (_) {}
+        } catch {}
       }
     } catch (err) {
       logger.error(`[FB] Error downloading: ${err.message}`);
       if (statusMsg) {
         try {
           await statusMsg.delete(true);
-        } catch (_) {}
+        } catch {}
       }
       await msg.reply(`❌ *Gagal Mengunduh:*\n\n${err.message}`);
     }

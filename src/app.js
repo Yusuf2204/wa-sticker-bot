@@ -5,7 +5,7 @@ const { initWhatsApp } = require('./client/whatsapp');
 const { handleMessage } = require('./handlers/message.handler');
 const logger = require('./utils/logger.util');
 
-process.on('unhandledRejection', (reason, promise) => {
+process.on('unhandledRejection', (reason, _promise) => {
   console.error('[UNHANDLED REJECTION]', reason);
 });
 

@@ -38,7 +38,7 @@ function patchUtilsOnDisk() {
             } else if (typeof msg.chat.isSuspendedOrTerminated !== 'function') {
                 msg.chat.isSuspendedOrTerminated = () => false;
             }
-        } catch (_) {}
+        } catch {}
 
         try {
             await msg.downloadMedia({
@@ -46,7 +46,7 @@ function patchUtilsOnDisk() {
                 rmrReason: 1,
                 isUserInitiated: true,
             });
-        } catch (e) {
+        } catch {
             // Internal download may throw if already in memory or if detached
         }`;
 
@@ -98,7 +98,7 @@ async function injectBrowserPatch(client) {
                 if (altMsg) return altMsg;
               }
             }
-          } catch (_) {}
+          } catch {}
           return m || null;
         }
 
@@ -137,7 +137,7 @@ async function injectBrowserPatch(client) {
           } else if (typeof msg.chat.isSuspendedOrTerminated !== 'function') {
             msg.chat.isSuspendedOrTerminated = () => false;
           }
-        } catch (_) {}
+        } catch {}
 
         try {
           await msg.downloadMedia({
@@ -145,7 +145,7 @@ async function injectBrowserPatch(client) {
             rmrReason: 1,
             isUserInitiated: true,
           });
-        } catch (e) {
+        } catch {
           // Internal download may throw if already in memory or if detached
         }
 

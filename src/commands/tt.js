@@ -8,7 +8,7 @@ const TIKTOK_REGEX =
   /https?:\/\/(?:(?:www|m|vt|vm|t)\.)?tiktok\.com\/[^\s]+/i;
 
 module.exports = {
-  async execute({ msg, client, args = [] }) {
+  async execute({ msg, client: _client, args = [] }) {
     let targetUrl = null;
 
     // 1. Cari URL dari argumen perintah
@@ -47,7 +47,7 @@ module.exports = {
     let statusMsg = null;
     try {
       statusMsg = await msg.reply('⏳ *Sedang memproses dan mengunduh TikTok tanpa watermark...*\n_Mohon tunggu sebentar._');
-    } catch (_) {}
+    } catch {}
 
     try {
       logger.info(`[TT] Starting download for: ${targetUrl}`);
@@ -89,7 +89,7 @@ module.exports = {
       if (statusMsg) {
         try {
           await statusMsg.delete(true);
-        } catch (_) {}
+        } catch {}
       }
     } catch (err) {
       const rawMsg = typeof err?.message === 'string' ? err.message.trim() : String(err || '');
@@ -97,7 +97,7 @@ module.exports = {
       if (statusMsg) {
         try {
           await statusMsg.delete(true);
-        } catch (_) {}
+        } catch {}
       }
       const friendlyMsg =
         rawMsg.length <= 2

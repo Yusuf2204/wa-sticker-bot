@@ -1,15 +1,17 @@
 const fs = require('fs');
 const path = require('path');
+const vm = require('vm');
+const crypto = require('crypto');
 const logger = require('../../utils/logger.util');
 const config = require('../../config/bot.config');
 const accessControlService = require('../accessControl.service');
 const base = require('./base.service');
 
+const uuidv4 = () => crypto.randomUUID();
+
 const USER_AGENT =
   'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/138.0.0.0 Safari/537.36';
 
-const FACEBOOK_REGEX =
-  /https?:\/\/(?:(?:www|m|web|fb)\.)?(?:facebook\.com|fb\.watch)\/[^\s]+/i;
 
 /**
  * Follow redirects for short Facebook links (e.g. fb.watch)
@@ -118,7 +120,7 @@ async function trySnapSaveFacebook(targetUrl) {
     vm.createContext(sandbox);
     vm.runInContext(text, sandbox);
   } catch (err) {
-    throw new Error(`SnapSave decode error: ${err.message}`);
+    throw new Error(`SnapSave decode error: ${err.message}`, { cause: err });
   }
 
   if (!captured) {
@@ -228,7 +230,7 @@ async function downloadFacebook(targetUrl) {
 
   // Resolve short links like fb.watch/...
   const cleanUrl = await base.resolveFacebookUrl(targetUrl);
-  let lastError = null;
+  let lastError;
 
   // 1. Coba Engine 1 (fbdownloader.to)
   try {
@@ -256,7 +258,6 @@ async function downloadFacebook(targetUrl) {
     if (downloadedItems.length > 0) return base.formatDownloadResult(downloadedItems);
   } catch (err) {
     logger.warn(`[DOWNLOADER] Engine 1 (fbdownloader.to) failed: ${err.message}`);
-    lastError = err;
     base.cleanupPartialDownloads(outputBase);
   }
 
@@ -286,7 +287,6 @@ async function downloadFacebook(targetUrl) {
     if (downloadedItems.length > 0) return base.formatDownloadResult(downloadedItems);
   } catch (err) {
     logger.warn(`[DOWNLOADER] Engine 2 (SnapSave) failed: ${err.message}`);
-    lastError = err;
     base.cleanupPartialDownloads(outputBase);
   }
 
@@ -316,7 +316,6 @@ async function downloadFacebook(targetUrl) {
     if (downloadedItems.length > 0) return base.formatDownloadResult(downloadedItems);
   } catch (err) {
     logger.warn(`[DOWNLOADER] Engine 3 (getmyfb) failed: ${err.message}`);
-    lastError = err;
     base.cleanupPartialDownloads(outputBase);
   }
 

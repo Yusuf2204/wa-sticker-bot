@@ -49,7 +49,7 @@ async function resolveUserInfo(msg, client) {
               jid: alt._serialized || null
             };
           }
-        } catch (_) {}
+        } catch {}
         return null;
       }, rawId);
 

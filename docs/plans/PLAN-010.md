@@ -2,7 +2,7 @@
 
 - **ID**: PLAN-010
 - **Prioritas**: 🟡 SEDANG
-- **Status**: DRAFT
+- **Status**: ✅ SELESAI
 - **Estimasi**: 4-8 jam
 - **Dependensi**: PLAN-004, PLAN-008, PLAN-009
 
@@ -98,14 +98,14 @@ Audit lint (`npm run lint`) saat ini melaporkan **76 problems (26 errors, 50 war
 - Verifikasi: `npm run lint` error = 0, `npm test` pass.
 
 ### Task 3 - Reduksi warning prioritas
-- Bersihkan unused imports/vars yang jelas mati.
-- Normalisasi unused args/catch params (`_err`, `_` sesuai rule).
-- Hindari perubahan perilaku.
-- Verifikasi: lint warnings turun signifikan, `npm test` pass.
+- ✅ **Selesai**: Bersihkan unused imports/vars yang jelas mati.
+- ✅ **Selesai**: Normalisasi unused args/catch params (`_err`, `_` sesuai rule).
+- ✅ **Selesai**: Hindari perubahan perilaku.
+- ✅ **Selesai**: Verifikasi: lint warnings turun signifikan, `npm test` pass.
 
 ### Task 4 - Guardrail
-- Pastikan CI (`.github/workflows/ci.yml`) menjalankan lint+test.
-- (Opsional) Pertimbangkan menaikkan strictness bertahap, tapi jangan di task ini kecuali diminta.
+- ✅ **Selesai**: CI (`.github/workflows/ci.yml`) sudah menjalankan `npm run lint` dan `npm test` pada push/PR ke `development` dan `main`.
+- (Opsional, tidak dikerjakan) Pertimbangkan menaikkan strictness bertahap, tapi jangan di task ini kecuali diminta.
 
 ## 6. Risiko & Mitigasi
 

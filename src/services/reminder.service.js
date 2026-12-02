@@ -23,7 +23,7 @@ async function triggerReminder(client, reminder) {
   // Remove from persistence
   reminderRepo.removeById(reminder.id);
 
-  let greeting = '';
+  let greeting;
   if (reminder.isGroup) {
     const mentionTag = reminder.phoneNumber ? `@${reminder.phoneNumber}` : `@${reminder.displayName || 'kamu'}`;
     greeting = `Halo ${mentionTag}, ini pengingat kamu:`;
@@ -93,7 +93,7 @@ async function init(client) {
       logger.warn(`[REMINDER] Reminder #${reminder.id} missed while offline`);
       const createdDateStr = formatTargetDate(reminder.targetTime, reminder.timeZone);
 
-      let greeting = '';
+      let greeting;
       if (reminder.isGroup) {
         const mentionTag = reminder.phoneNumber ? `@${reminder.phoneNumber}` : `@${reminder.displayName || 'kamu'}`;
         greeting = `Halo ${mentionTag},`;
