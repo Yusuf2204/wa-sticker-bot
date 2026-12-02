@@ -9,10 +9,10 @@ Folder ini berisi **plan pengembangan & perbaikan risiko** untuk project
 docs/
 ├── README.md                     # Indeks & panduan kerja plan ini
 └── plans/
-    ├── PLAN-009.md               # (lihat isi file)
+    └── PLAN-010.md               # Code Quality & Lint Remediation
 ```
 
-> PLAN-001 s/d PLAN-008 telah selesai dikerjakan dan dihapus dari folder plans.
+> PLAN-001 s/d PLAN-009 telah selesai dikerjakan dan dihapus dari folder plans.
 > Hasil pengerjaan dicatat di CHANGELOG.md.
 
 ## Membaca Plan
@@ -41,6 +41,8 @@ oleh model AI (LLM):
 | ~~[PLAN-006](./plans/PLAN-006.md)~~ | Architectural Refactor | 🔵 Netral | ✅ SELESAI |
 | ~~[PLAN-007](./plans/PLAN-007.md)~~ | Feature Development Roadmap | 🟠 Sedang | ✅ SELESAI |
 | ~~PLAN-008~~ | Architecture Refactor (Alternatif) | 🔵 Netral | ✅ SELESAI |
+| ~~PLAN-009~~ | Dependency & Deployment Hygiene (Optional) | 🔵 Netral | ✅ SELESAI |
+| [PLAN-010](./plans/PLAN-010.md) | Code Quality & Lint Remediation | 🟡 Sedang | DRAFT |
 
 ## 🎯 Vibe Coding Setup: Controlled & Directed Workflow
 
