@@ -1,55 +1,76 @@
 const ffmpeg = require('fluent-ffmpeg');
 const config = require('../config/bot.config');
 
-function imageToWebp(input, output) {
+function runFfmpegWithTimeout(cmd, output, timeoutMs) {
   return new Promise((resolve, reject) => {
-    ffmpeg(input)
-      .outputOptions([
-        '-vcodec libwebp',
-        `-vf scale=${config.sticker.image.size}:${config.sticker.image.size}:force_original_aspect_ratio=decrease`
-      ])
-      .save(output)
-      .on('end', resolve)
-      .on('error', reject);
+    let settled = false;
+    const timer = setTimeout(() => {
+      if (settled) return;
+      settled = true;
+      try {
+        cmd.kill('SIGKILL');
+      } catch {}
+      reject(new Error(`FFmpeg conversion timeout after ${timeoutMs}ms`));
+    }, timeoutMs);
+
+    cmd
+      .on('end', () => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        resolve();
+      })
+      .on('error', (err) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        reject(err);
+      })
+      .save(output);
   });
+}
+
+function imageToWebp(input, output) {
+  const cmd = ffmpeg(input).outputOptions([
+    '-vcodec libwebp',
+    `-vf scale=${config.sticker.image.size}:${config.sticker.image.size}:force_original_aspect_ratio=decrease`
+  ]);
+  return runFfmpegWithTimeout(cmd, output, 20000);
 }
 
 function videoToWebp(input, output, options = {}) {
   const {
     qscale = 60,
     fps = 12,
-    compressionLevel = 6
+    compressionLevel = 2,
+    timeoutMs = 45000
   } = options;
 
-  return new Promise((resolve, reject) => {
-    ffmpeg(input)
-      .outputOptions([
-        '-vcodec libwebp',
-        '-an',
-        '-loop 0',
+  const cmd = ffmpeg(input).outputOptions([
+    '-vcodec libwebp',
+    '-an',
+    '-loop 0',
 
-        // IMPORTANT: preserve alpha
-        '-pix_fmt yuva420p',
+    // IMPORTANT: preserve alpha
+    '-pix_fmt yuva420p',
 
-        // Compression
-        '-lossless 0',
-        `-qscale ${qscale}`,
-        `-compression_level ${compressionLevel}`,
+    // Compression
+    '-lossless 0',
+    `-qscale ${qscale}`,
+    `-compression_level ${compressionLevel}`,
 
-        // WhatsApp-safe filter
-        `-vf ` +
-        `fps=${fps},` +
-        `scale=${config.sticker.video.size}:${config.sticker.video.size}:force_original_aspect_ratio=decrease,` +
-        `pad=${config.sticker.video.size}:${config.sticker.video.size}:(ow-iw)/2:(oh-ih)/2:color=0x00000000,` +
-        `format=rgba,` +
-        `setsar=1`,
+    // WhatsApp-safe filter
+    `-vf ` +
+    `fps=${fps},` +
+    `scale=${config.sticker.video.size}:${config.sticker.video.size}:force_original_aspect_ratio=decrease,` +
+    `pad=${config.sticker.video.size}:${config.sticker.video.size}:(ow-iw)/2:(oh-ih)/2:color=0x00000000,` +
+    `format=rgba,` +
+    `setsar=1`,
 
-        `-t ${config.sticker.video.maxDuration}`
-      ])
-      .save(output)
-      .on('end', resolve)
-      .on('error', reject);
-  });
+    `-t ${config.sticker.video.maxDuration}`
+  ]);
+
+  return runFfmpegWithTimeout(cmd, output, timeoutMs);
 }
 
 module.exports = { imageToWebp, videoToWebp };

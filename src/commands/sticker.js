@@ -76,7 +76,9 @@ module.exports = {
 
     // 3️⃣ Proses konversi stiker
     try {
+      const startedAt = Date.now();
       stickerPath = await createSticker(media);
+      logger.info(`[STICKER] Sticker generated in ${Date.now() - startedAt}ms (${stickerPath}), sending reply...`);
 
       // Metadata stiker kustom atau default
       let packName = config.sticker?.packName || 'wa-sticker-bot';
@@ -99,6 +101,7 @@ module.exports = {
         stickerName: packName,
         stickerAuthor: author
       });
+      logger.info(`[STICKER] Sticker reply sent in ${Date.now() - startedAt}ms total`);
 
     } catch (err) {
       logger.error(err);
