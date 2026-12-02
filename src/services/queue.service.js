@@ -9,8 +9,8 @@ class QueueService {
       concurrency: config.queue?.concurrency || 2,
       // 2 menit untuk video processing
       timeout: config.queue?.timeout || 120000,
-      // biarkan task selesai jika sedikit lewat
-      throwOnTimeout: false
+      // Pastikan task yang melewati batas timeout memicu error agar tidak silent stuck
+      throwOnTimeout: true
     });
     
     this.stats = {
