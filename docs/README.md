@@ -42,7 +42,7 @@ oleh model AI (LLM):
 | ~~[PLAN-007](./plans/PLAN-007.md)~~ | Feature Development Roadmap | 🟠 Sedang | ✅ SELESAI |
 | ~~PLAN-008~~ | Architecture Refactor (Alternatif) | 🔵 Netral | ✅ SELESAI |
 | ~~PLAN-009~~ | Dependency & Deployment Hygiene (Optional) | 🔵 Netral | ✅ SELESAI |
-| [PLAN-010](./plans/PLAN-010.md) | Code Quality & Lint Remediation | 🟡 Sedang | DRAFT |
+| ~~[PLAN-010](./plans/PLAN-010.md)~~ | Code Quality & Lint Remediation | 🟡 Sedang | ✅ SELESAI |
 
 ## 🎯 Vibe Coding Setup: Controlled & Directed Workflow
 
