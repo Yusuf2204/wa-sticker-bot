@@ -68,13 +68,14 @@ function initWhatsApp() {
 
   const client = new Client({
     authStrategy: new LocalAuth(),
+    authTimeoutMs: 120000,
 
     puppeteer: {
       headless: true,
       protocolTimeout: 180000,
 
       executablePath:
-        process.env.PUPPETEER_EXECUTABLE_PATH,
+        process.env.PUPPETEER_EXECUTABLE_PATH || undefined,
 
       args: [
         '--no-sandbox',
@@ -134,10 +135,14 @@ function initWhatsApp() {
 
   client.on('disconnected', (reason) => {
     logger.warn(`DISCONNECTED: ${reason}`);
-    console.log('Bot terputus. Menghentikan proses agar Docker me-restart kontainer.');
+    if (reason === 'LOGOUT') {
+      console.log('Sesi WhatsApp ter-logout. Silakan scan ulang QR Code setelah proses restart.');
+    } else {
+      console.log('Bot terputus. Menghentikan proses agar Docker me-restart kontainer.');
+    }
     setTimeout(() => {
       process.exit(1);
-    }, 2000);
+    }, reason === 'LOGOUT' ? 3500 : 2000);
   });
 
   client.on('error', (err) => {

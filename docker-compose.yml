@@ -19,6 +19,7 @@ services:
       - ./.wwebjs_auth:/app/.wwebjs_auth
       - ./temp:/app/temp
       - ./data:/app/data
+      - ./logs:/app/logs
       - ./src:/app/src
 
     mem_limit: 1536m
