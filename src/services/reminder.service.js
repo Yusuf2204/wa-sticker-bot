@@ -2,6 +2,7 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const logger = require('../utils/logger.util');
+const config = require('../config/bot.config');
 const { formatTargetDate, TIMEZONE_MAP, TIMEZONE_ABBR } = require('../utils/time.util');
 
 const DATA_DIR = path.resolve(__dirname, '../../data');
@@ -34,21 +35,86 @@ function loadReminders() {
   try {
     ensureStorage();
     const raw = fs.readFileSync(DATA_FILE, 'utf8');
-    return JSON.parse(raw || '[]');
+    const trimmed = raw.trim();
+    if (trimmed === '') {
+      logger.warn('[REMINDER] reminders.json is empty, returning empty list');
+      return [];
+    }
+    const parsed = JSON.parse(trimmed);
+    if (!Array.isArray(parsed)) {
+      logger.warn('[REMINDER] reminders.json is not an array, returning empty list');
+      return [];
+    }
+    return parsed;
   } catch (err) {
-    logger.error(`[REMINDER] Failed to load reminders: ${err.message}`);
+    if (err.code === 'ENOENT') {
+      logger.warn('[REMINDER] reminders.json not found, returning empty list');
+      return [];
+    }
+    logger.warn('[REMINDER] reminders.json is corrupted or unreadable, returning empty list');
     return [];
   }
 }
 
 /**
- * Save all reminders to disk
+ * Atomic write helper: tulis ke file .tmp lalu rename (atomic di POSIX).
+ * Jika gagal, coba restore dari backup .bak.
+ *
+ * @param {string} filePath - Path file tujuan
+ * @param {string} content - Konten yang akan ditulis
+ * @throws {Error} jika write dan restore backup keduanya gagal
+ */
+function atomicWriteSync(filePath, content) {
+  const tmpPath = `${filePath}.tmp`;
+  const bakPath = `${filePath}.bak`;
+
+  try {
+    // 1. Tulis ke file sementara
+    fs.writeFileSync(tmpPath, content, 'utf8');
+
+    // 2. Backup file lama (jika ada) sebelum overwrite
+    if (fs.existsSync(filePath)) {
+      try {
+        fs.copyFileSync(filePath, bakPath);
+      } catch (_) {
+        // Abaikan kegagalan backup, tetap lanjut
+      }
+    }
+
+    // 3. Rename atomic (POSIX: rename adalah atomic dalam satu filesystem)
+    fs.renameSync(tmpPath, filePath);
+
+    // 4. Hapus backup jika berhasil
+    if (fs.existsSync(bakPath)) {
+      try { fs.unlinkSync(bakPath); } catch (_) {}
+    }
+  } catch (err) {
+    // Cleanup temp file jika gagal
+    try { fs.unlinkSync(tmpPath); } catch (_) {}
+
+    // Coba restore dari backup
+    if (fs.existsSync(bakPath)) {
+      try {
+        fs.renameSync(bakPath, filePath);
+        logger.warn(`[REMINDER] Atomic write failed, restored from backup: ${err.message}`);
+        return;
+      } catch (restoreErr) {
+        logger.error(`[REMINDER] Failed to restore backup: ${restoreErr.message}`);
+      }
+    }
+
+    throw err; // Re-throw agar caller tahu gagal
+  }
+}
+
+/**
+ * Save all reminders to disk (Atomic Write)
  * @param {Array<Object>} list 
  */
 function saveReminders(list) {
   try {
     ensureStorage();
-    fs.writeFileSync(DATA_FILE, JSON.stringify(list, null, 2), 'utf8');
+    atomicWriteSync(DATA_FILE, JSON.stringify(list, null, 2));
   } catch (err) {
     logger.error(`[REMINDER] Failed to save reminders: ${err.message}`);
   }
@@ -76,7 +142,7 @@ function loadUserSettings() {
 function saveUserSettings(settings) {
   try {
     ensureStorage();
-    fs.writeFileSync(SETTINGS_FILE, JSON.stringify(settings, null, 2), 'utf8');
+    atomicWriteSync(SETTINGS_FILE, JSON.stringify(settings, null, 2));
   } catch (err) {
     logger.error(`[REMINDER] Failed to save user settings: ${err.message}`);
   }
@@ -244,7 +310,15 @@ async function init(client) {
  * @returns {Object} reminder object
  */
 function addReminder({ client, userId, chatId, isGroup, message, targetTime, displayName, phoneNumber, timeZone }) {
+  const MAX_PER_USER = config.reminder?.maxPerUser || 20;
   const list = loadReminders();
+
+  // Cek kuota pengingat per user
+  const userReminders = list.filter(r => r.userId === userId);
+  if (userReminders.length >= MAX_PER_USER) {
+    throw new Error(`Kamu sudah mencapai batas maksimal ${MAX_PER_USER} pengingat aktif.\n` +
+      `Silakan batalkan beberapa pengingat lama dengan perintah: *!remind cancel <id>*`);
+  }
 
   // Buat ID singkat (4 karakter hex acak yang unik)
   let id = crypto.randomBytes(2).toString('hex');

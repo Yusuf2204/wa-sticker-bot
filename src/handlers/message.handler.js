@@ -4,6 +4,7 @@ const config = require('../config/bot.config');
 const queueService = require('../services/queue.service');
 const rateLimitService = require('../services/rateLimit.service');
 const stickerBatchService = require('../services/stickerBatch.service');
+const accessControlService = require('../services/accessControl.service');
 
 const sticker = require('../commands/sticker');
 const help = require('../commands/help');
@@ -12,6 +13,7 @@ const tw = require('../commands/tw');
 const tt = require('../commands/tt');
 const fb = require('../commands/fb');
 const reminder = require('../commands/reminder');
+const admin = require('../commands/admin');
 
 const COMMANDS = {
   sticker,
@@ -27,7 +29,9 @@ const COMMANDS = {
   facebook: fb,
   reminder,
   remind: reminder,
-  ingatkan: reminder
+  ingatkan: reminder,
+  stats: admin,
+  admin
 };
 
 async function handleMessage({ msg, client }) {
@@ -69,8 +73,35 @@ async function handleMessage({ msg, client }) {
     return;
   }
 
+  // ===== SECURITY CHECK =====
+  if (!accessControlService.isAllowed(userId)) {
+    // Silent ignore, atau bisa reply:
+    // await msg.reply('❌ Akses ditolak.');
+    return;
+  }
+
   const command = COMMANDS[cmd.name];
   if (!command) return;
+
+  // ===== DOWNLOADERS (ig, tw, tt, fb) =====
+  if (['ig', 'instagram', 'tw', 'twitter', 'x', 'tt', 'tiktok', 'fb', 'facebook'].includes(cmd.name)) {
+    const dlLimit = accessControlService.checkDownloadLimit(userId);
+    if (!dlLimit.allowed) {
+      return msg.reply(
+        `⚠️ *Rate Limit Exceeded*\n\n` +
+        `Kamu sudah mengunduh ${dlLimit.totalUsed || 2} media dalam 1 menit.\n` +
+        `Mohon tunggu *${dlLimit.resetInSeconds} detik* lagi.\n\n` +
+        `(Limit: ${config.security.rateLimit.downloads.maxRequests} download/menit)`
+      );
+    }
+    try {
+      await command.execute({ msg, client, args: cmd.args });
+    } catch (err) {
+      logger.error(err);
+      msg.reply('❌ Terjadi kesalahan saat memproses perintah');
+    }
+    return;
+  }
 
   // ===== KHUSUS UNTUK COMMAND STICKER SAJA =====
   if (cmd.name === 'sticker') {
