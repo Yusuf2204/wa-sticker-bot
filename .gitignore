@@ -2,7 +2,7 @@ node_modules
 .wwebjs_auth
 .wwebjs_auth_backup
 .wwebjs_cache
-data/
+/data/
 temp/*
 !temp/.gitkeep
 *.tar.gz
