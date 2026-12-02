@@ -11,8 +11,6 @@ docs/
 └── plans/
     ├── PLAN-008.md               # (lihat isi file)
     ├── PLAN-009.md               # (lihat isi file)
-    ├── PLAN-010.md               # (lihat isi file)
-    └── PLAN-011.md               # (lihat isi file)
 ```
 
 > PLAN-001 s/d PLAN-007 telah selesai dikerjakan dan dihapus dari folder plans.
