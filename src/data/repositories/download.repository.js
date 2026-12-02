@@ -10,7 +10,7 @@ const logger = require('../../utils/logger.util');
 class DownloadRepository {
   constructor(tempDir = path.resolve(__dirname, '../../../', config.paths?.temp || 'temp')) {
     this.tempDir = tempDir;
-    this.platformMap = { ig: 'ig', twitter: 'tw', x: 'tt', fb: 'fb' };
+    this.platformMap = { ig: 'ig', twitter: 'tw', x: 'tw', tt: 'tt', fb: 'fb' };
   }
 
   /**

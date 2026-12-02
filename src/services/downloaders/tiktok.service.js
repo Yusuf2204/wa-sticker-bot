@@ -1,8 +1,6 @@
-const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const logger = require('../../utils/logger.util');
-const config = require('../../config/bot.config');
 const accessControlService = require('../accessControl.service');
 const base = require('./base.service');
 
@@ -277,42 +275,11 @@ async function tryMusicalDown(targetUrl) {
  * Helper unduh & validasi daftar item media TikTok
  */
 async function downloadTikTokItems(mediaUrls, outputBase, referer) {
-  const downloadedItems = [];
-  const limit = Math.min(mediaUrls.length, 10);
-
-  try {
-    for (let i = 0; i < limit; i++) {
-      const media = mediaUrls[i];
-      const destPath = `${outputBase}_${i + 1}.${media.ext}`;
-      await base.downloadToFile(media.url, destPath, referer);
-
-      let finalPath = destPath;
-      let finalExt = media.ext;
-      if (media.type === 'video') {
-        await base.verifyHasVideoStream(destPath);
-        finalPath = await base.ensureVideoUnderLimit(destPath);
-      } else if (media.type === 'image') {
-        finalPath = await base.ensureValidImageJpg(destPath);
-        finalExt = path.extname(finalPath).replace('.', '') || 'jpg';
-      }
-
-      downloadedItems.push({
-        filePath: finalPath,
-        type: media.type,
-        ext: finalExt
-      });
-    }
-
-    return base.formatDownloadResult(downloadedItems) || {
-      items: downloadedItems,
-      filePath: downloadedItems.length > 0 ? downloadedItems[0].filePath : null,
-      type: downloadedItems.length > 0 ? downloadedItems[0].type : null,
-      ext: downloadedItems.length > 0 ? downloadedItems[0].ext : null
-    };
-  } catch (err) {
-    base.cleanupPartialDownloads(outputBase);
-    throw err;
-  }
+  return base.downloadMediaItems(mediaUrls, outputBase, referer, {
+    verifyVideo: true,
+    compressVideo: true,
+    normalizeImage: true
+  });
 }
 
 /**
@@ -332,23 +299,20 @@ async function downloadTikTok(targetUrl) {
 
   const cleanUrl = match[0].replace(/[?&]a=.*$/, '');
 
-  const tempDir = path.resolve(__dirname, '../../', config.paths?.temp || 'temp');
-  if (!fs.existsSync(tempDir)) {
-    fs.mkdirSync(tempDir, { recursive: true });
-  }
-
+  const tempDir = base.getTempDir();
   const fileId = uuidv4();
   const outputBase = path.join(tempDir, `tt_${fileId}`);
 
-  let lastError;
+  const errors = [];
 
   // 1. Coba Engine 1 (SSSTik)
   try {
     const mediaUrls = await trySSSTik(cleanUrl);
     const result = await downloadTikTokItems(mediaUrls, outputBase, 'https://ssstik.io/');
-    if (result.items && result.items.length > 0) return base.formatDownloadResult(result.items);
+    if (result) return result;
   } catch (err) {
     logger.warn(`[DOWNLOADER] Engine 1 (SSSTik) failed: ${err.message}`);
+    errors.push(err);
     base.cleanupPartialDownloads(outputBase);
   }
 
@@ -356,9 +320,10 @@ async function downloadTikTok(targetUrl) {
   try {
     const mediaUrls = await tryMusicalDown(cleanUrl);
     const result = await downloadTikTokItems(mediaUrls, outputBase, 'https://musicaldown.com/');
-    if (result.items && result.items.length > 0) return base.formatDownloadResult(result.items);
+    if (result) return result;
   } catch (err) {
     logger.warn(`[DOWNLOADER] Engine 2 (MusicalDown) failed: ${err.message}`);
+    errors.push(err);
     base.cleanupPartialDownloads(outputBase);
   }
 
@@ -377,9 +342,10 @@ async function downloadTikTok(targetUrl) {
     return base.formatDownloadResult(items);
   } catch (err) {
     logger.warn(`[DOWNLOADER] Engine 3 (yt-dlp) failed: ${err.message}`);
-    lastError = err;
+    errors.push(err);
   }
 
+  const lastError = errors[errors.length - 1];
   throw new Error(
     `Gagal mengunduh media dari TikTok.\n` +
     `Kemungkinan video bersifat privat atau dibatasi hak cipta.\n` +

@@ -212,6 +212,7 @@ class AccessControlService {
       'm.tiktok.com',
       'vt.tiktok.com',
       'vm.tiktok.com',
+      't.tiktok.com',
       'facebook.com',
       'www.facebook.com',
       'm.facebook.com',

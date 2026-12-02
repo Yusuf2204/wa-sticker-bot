@@ -1,9 +1,7 @@
-const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 
 const logger = require('../../utils/logger.util');
-const config = require('../../config/bot.config');
 const accessControlService = require('../accessControl.service');
 const base = require('./base.service');
 
@@ -117,7 +115,7 @@ async function trySaveInsta(targetUrl) {
       }
 
       if (downloadUrl) {
-        downloadUrl = downloadUrl.replace(/&/g, '&');
+        downloadUrl = downloadUrl.replace(/&amp;/g, '&');
         mediaUrls.push({
           url: downloadUrl,
           type: isVideo ? 'video' : 'image',
@@ -183,68 +181,58 @@ async function downloadInstagram(targetUrl) {
     throw new Error(urlValidation.reason);
   }
 
-  const tempDir = path.resolve(__dirname, '../../../', config.paths?.temp || 'temp');
-  if (!fs.existsSync(tempDir)) {
-    fs.mkdirSync(tempDir, { recursive: true });
-  }
-
+  const tempDir = base.getTempDir();
   const fileId = uuidv4();
   const outputBase = path.join(tempDir, `ig_${fileId}`);
 
-  let lastError;
-  let downloadedItems;
+  const errors = [];
 
   // 1. Coba Engine 1 (SaveInsta)
   try {
     const mediaUrls = await trySaveInsta(targetUrl);
-    const limit = Math.min(mediaUrls.length, 10);
-    downloadedItems = [];
-    for (let i = 0; i < limit; i++) {
-      const media = mediaUrls[i];
-      const destPath = `${outputBase}_${i + 1}.${media.ext}`;
-      await base.downloadToFile(media.url, destPath);
-      downloadedItems.push({
-        filePath: destPath,
-        type: media.type,
-        ext: media.ext
-      });
-    }
-    if (downloadedItems.length > 0) return base.formatDownloadResult(downloadedItems);
+    const result = await base.downloadMediaItems(mediaUrls, outputBase, 'https://saveinsta.to/', {
+      compressVideo: true,
+      normalizeImage: true
+    });
+    if (result) return result;
   } catch (err) {
     logger.warn(`[DOWNLOADER] Engine 1 (SaveInsta) failed: ${err.message}`);
+    errors.push(err);
     base.cleanupPartialDownloads(outputBase);
   }
 
   // 2. Coba Engine 2 (VKrDownloader)
   try {
     const mediaUrls = await tryVKrDownloader(targetUrl);
-    const limit = Math.min(mediaUrls.length, 10);
-    downloadedItems = [];
-    for (let i = 0; i < limit; i++) {
-      const media = mediaUrls[i];
-      const destPath = `${outputBase}_${i + 1}.${media.ext}`;
-      await base.downloadToFile(media.url, destPath);
-      downloadedItems.push({
-        filePath: destPath,
-        type: media.type,
-        ext: media.ext
-      });
-    }
-    if (downloadedItems.length > 0) return base.formatDownloadResult(downloadedItems);
+    const result = await base.downloadMediaItems(mediaUrls, outputBase, 'https://www.instagram.com/', {
+      compressVideo: true,
+      normalizeImage: true
+    });
+    if (result) return result;
   } catch (err) {
     logger.warn(`[DOWNLOADER] Engine 2 (VKr) failed: ${err.message}`);
+    errors.push(err);
     base.cleanupPartialDownloads(outputBase);
   }
 
   // 3. Coba Engine 3 (yt-dlp)
   try {
     const items = await base.tryYtDlp(targetUrl, outputBase);
+    for (const item of items) {
+      if (item.type === 'video') {
+        item.filePath = await base.ensureVideoUnderLimit(item.filePath);
+      } else if (item.type === 'image') {
+        item.filePath = await base.ensureValidImageJpg(item.filePath);
+        item.ext = path.extname(item.filePath).replace('.', '') || 'jpg';
+      }
+    }
     return base.formatDownloadResult(items);
   } catch (err) {
     logger.warn(`[DOWNLOADER] Engine 3 (yt-dlp) failed: ${err.message}`);
-    lastError = err;
+    errors.push(err);
   }
 
+  const lastError = errors[errors.length - 1];
   throw new Error(
     `Gagal mengunduh media dari Instagram.\n` +
     `Kemungkinan postingan bersifat privat atau dibatasi oleh login wall Instagram.\n` +

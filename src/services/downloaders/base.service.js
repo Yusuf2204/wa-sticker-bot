@@ -104,11 +104,22 @@ async function downloadToFile(url, destPath, referer) {
 }
 
 /**
+ * Resolve root temporary directory safely
+ */
+function getTempDir() {
+  const tempDir = path.resolve(__dirname, '../../../', config.paths?.temp || 'temp');
+  if (!fs.existsSync(tempDir)) {
+    fs.mkdirSync(tempDir, { recursive: true });
+  }
+  return tempDir;
+}
+
+/**
  * Cleanup partial downloads (PLAN-002 Task 2)
  * Removes all files in temp that start with outputBase basename.
  */
 function cleanupPartialDownloads(outputBase) {
-  const tempDir = path.resolve(__dirname, '../../', config.paths?.temp || 'temp');
+  const tempDir = getTempDir();
   if (!fs.existsSync(tempDir)) return;
   try {
     const prefix = path.basename(outputBase);
@@ -260,8 +271,8 @@ async function tryYtDlp(targetUrl, outputBase) {
 
   // Tambahkan cookies jika ada file cookies.txt
   const possibleCookies = [
-    path.resolve(__dirname, '../../cookies.txt'),
-    path.resolve(__dirname, '../config/cookies.txt')
+    path.resolve(__dirname, '../../../cookies.txt'),
+    path.resolve(__dirname, '../../config/cookies.txt')
   ];
   for (const cPath of possibleCookies) {
     if (fs.existsSync(cPath)) {
@@ -299,8 +310,58 @@ async function tryYtDlp(targetUrl, outputBase) {
   throw new Error('yt-dlp: Download completed but output file not found');
 }
 
+/**
+ * Download & normalize media items consistently across all downloaders
+ */
+async function downloadMediaItems(mediaUrls, outputBase, defaultReferer, options = {}) {
+  const {
+    maxItems = 10,
+    verifyVideo = false,
+    compressVideo = true,
+    normalizeImage = true
+  } = options;
+
+  const downloadedItems = [];
+  const limit = Math.min(mediaUrls.length, maxItems);
+
+  try {
+    for (let i = 0; i < limit; i++) {
+      const media = mediaUrls[i];
+      const destPath = `${outputBase}_${i + 1}.${media.ext}`;
+      await downloadToFile(media.url, destPath, media.referer || defaultReferer);
+
+      let finalPath = destPath;
+      let finalExt = media.ext;
+      if (media.type === 'video') {
+        if (verifyVideo) {
+          await verifyHasVideoStream(destPath);
+        }
+        if (compressVideo) {
+          finalPath = await ensureVideoUnderLimit(destPath);
+        }
+      } else if (media.type === 'image' && normalizeImage) {
+        finalPath = await ensureValidImageJpg(destPath);
+        finalExt = path.extname(finalPath).replace('.', '') || 'jpg';
+      }
+
+      downloadedItems.push({
+        filePath: finalPath,
+        type: media.type,
+        ext: finalExt
+      });
+    }
+
+    return formatDownloadResult(downloadedItems);
+  } catch (err) {
+    cleanupPartialDownloads(outputBase);
+    throw err;
+  }
+}
+
 module.exports = {
+  getTempDir,
   downloadToFile,
+  downloadMediaItems,
   cleanupPartialDownloads,
   formatDownloadResult,
   tryYtDlp,
