@@ -86,16 +86,16 @@ Audit lint (`npm run lint`) saat ini melaporkan **76 problems (26 errors, 50 war
 ## 5. Task Breakdown (Rencana)
 
 ### Task 1 - Baseline & klasifikasi
-- Jalankan `npm run lint` dan simpan baseline.
-- Kelompokkan errors vs warnings per file.
-- Identifikasi error yang berisiko bug nyata (`no-undef`, downloader `lastError`).
+- ✅ **Selesai**: Jalankan `npm run lint` dan simpan baseline (`docs/audit/lint-baseline.md`).
+- ✅ **Selesai**: Kelompokkan errors vs warnings per file.
+- ✅ **Selesai**: Identifikasi error yang berisiko bug nyata (`no-undef`, downloader `lastError`).
 
 ### Task 2 - Perbaiki lint errors
-- Fix `no-undef` di downloader (`uuidv4`, `vm`).
-- Fix `preserve-caught-error` dengan `{ cause: err }`.
-- Fix `no-useless-assignment` (terutama `lastError`/`downloadedItems`/`greeting`).
-- Fix `no-useless-escape`.
-- Verifikasi: `npm run lint` error = 0, `npm test` pass.
+- ✅ **Selesai**: Fix `no-undef` di downloader (`uuidv4`, `vm`).
+- ✅ **Selesai**: Fix `preserve-caught-error` dengan `{ cause: err }`.
+- ✅ **Selesai**: Fix `no-useless-assignment` (terutama `lastError`/`downloadedItems`/`greeting`).
+- ✅ **Selesai**: Fix `no-useless-escape`.
+- ✅ **Selesai**: Verifikasi: `npm run lint` error = 0 (0 warnings), `npm test` pass (23/23).
 
 ### Task 3 - Reduksi warning prioritas
 - ✅ **Selesai**: Bersihkan unused imports/vars yang jelas mati.

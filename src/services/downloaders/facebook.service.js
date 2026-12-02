@@ -1,9 +1,7 @@
-const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
 const crypto = require('crypto');
 const logger = require('../../utils/logger.util');
-const config = require('../../config/bot.config');
 const accessControlService = require('../accessControl.service');
 const base = require('./base.service');
 
@@ -220,103 +218,35 @@ async function downloadFacebook(targetUrl) {
     throw new Error(urlValidation.reason);
   }
 
-  const tempDir = path.resolve(__dirname, '../../', config.paths?.temp || 'temp');
-  if (!fs.existsSync(tempDir)) {
-    fs.mkdirSync(tempDir, { recursive: true });
-  }
-
+  const tempDir = base.getTempDir();
   const fileId = uuidv4();
   const outputBase = path.join(tempDir, `fb_${fileId}`);
 
   // Resolve short links like fb.watch/...
-  const cleanUrl = await base.resolveFacebookUrl(targetUrl);
-  let lastError;
+  const cleanUrl = await resolveFacebookUrl(targetUrl);
+  const errors = [];
 
-  // 1. Coba Engine 1 (fbdownloader.to)
-  try {
-    const mediaUrls = await tryFbDownloader(cleanUrl);
-    const downloadedItems = [];
-    const limit = Math.min(mediaUrls.length, 10);
+  const engines = [
+    { name: 'fbdownloader.to', fn: tryFbDownloader, referer: 'https://fbdownloader.to/' },
+    { name: 'SnapSave', fn: trySnapSaveFacebook, referer: 'https://snapsave.app/' },
+    { name: 'getmyfb', fn: tryGetMyFb, referer: 'https://getmyfb.com/' }
+  ];
 
-    for (let i = 0; i < limit; i++) {
-      const media = mediaUrls[i];
-      const destPath = `${outputBase}_${i + 1}.${media.ext}`;
-      await base.downloadToFile(media.url, destPath, media.referer || 'https://fbdownloader.to/');
-
-      let finalPath = destPath;
-      if (media.type === 'video') {
-        finalPath = await base.ensureVideoUnderLimit(destPath);
-      }
-
-      downloadedItems.push({
-        filePath: finalPath,
-        type: media.type,
-        ext: media.ext
+  for (let idx = 0; idx < engines.length; idx++) {
+    const engine = engines[idx];
+    try {
+      const mediaUrls = await engine.fn(cleanUrl);
+      const result = await base.downloadMediaItems(mediaUrls, outputBase, engine.referer, {
+        verifyVideo: true,
+        compressVideo: true,
+        normalizeImage: true
       });
+      if (result) return result;
+    } catch (err) {
+      logger.warn(`[DOWNLOADER] Engine ${idx + 1} (${engine.name}) failed: ${err.message}`);
+      errors.push(err);
+      base.cleanupPartialDownloads(outputBase);
     }
-
-    if (downloadedItems.length > 0) return base.formatDownloadResult(downloadedItems);
-  } catch (err) {
-    logger.warn(`[DOWNLOADER] Engine 1 (fbdownloader.to) failed: ${err.message}`);
-    base.cleanupPartialDownloads(outputBase);
-  }
-
-  // 2. Coba Engine 2 (SnapSave)
-  try {
-    const mediaUrls = await trySnapSaveFacebook(cleanUrl);
-    const downloadedItems = [];
-    const limit = Math.min(mediaUrls.length, 10);
-
-    for (let i = 0; i < limit; i++) {
-      const media = mediaUrls[i];
-      const destPath = `${outputBase}_${i + 1}.${media.ext}`;
-      await base.downloadToFile(media.url, destPath, media.referer || 'https://snapsave.app/');
-
-      let finalPath = destPath;
-      if (media.type === 'video') {
-        finalPath = await base.ensureVideoUnderLimit(destPath);
-      }
-
-      downloadedItems.push({
-        filePath: finalPath,
-        type: media.type,
-        ext: media.ext
-      });
-    }
-
-    if (downloadedItems.length > 0) return base.formatDownloadResult(downloadedItems);
-  } catch (err) {
-    logger.warn(`[DOWNLOADER] Engine 2 (SnapSave) failed: ${err.message}`);
-    base.cleanupPartialDownloads(outputBase);
-  }
-
-  // 3. Coba Engine 3 (getmyfb)
-  try {
-    const mediaUrls = await tryGetMyFb(cleanUrl);
-    const downloadedItems = [];
-    const limit = Math.min(mediaUrls.length, 10);
-
-    for (let i = 0; i < limit; i++) {
-      const media = mediaUrls[i];
-      const destPath = `${outputBase}_${i + 1}.${media.ext}`;
-      await base.downloadToFile(media.url, destPath, media.referer || 'https://getmyfb.com/');
-
-      let finalPath = destPath;
-      if (media.type === 'video') {
-        finalPath = await base.ensureVideoUnderLimit(destPath);
-      }
-
-      downloadedItems.push({
-        filePath: finalPath,
-        type: media.type,
-        ext: media.ext
-      });
-    }
-
-    if (downloadedItems.length > 0) return base.formatDownloadResult(downloadedItems);
-  } catch (err) {
-    logger.warn(`[DOWNLOADER] Engine 3 (getmyfb) failed: ${err.message}`);
-    base.cleanupPartialDownloads(outputBase);
   }
 
   // 4. Coba Engine 4 (yt-dlp)
@@ -324,19 +254,24 @@ async function downloadFacebook(targetUrl) {
     const items = await base.tryYtDlp(cleanUrl, outputBase);
     for (const item of items) {
       if (item.type === 'video') {
+        await base.verifyHasVideoStream(item.filePath);
         item.filePath = await base.ensureVideoUnderLimit(item.filePath);
+      } else if (item.type === 'image') {
+        item.filePath = await base.ensureValidImageJpg(item.filePath);
+        item.ext = path.extname(item.filePath).replace('.', '') || 'jpg';
       }
     }
     return base.formatDownloadResult(items);
   } catch (err) {
     logger.warn(`[DOWNLOADER] Engine 4 (yt-dlp) failed: ${err.message}`);
-    lastError = err;
+    errors.push(err);
   }
 
+  const bestError = errors.find(e => e.message.includes('privat')) || errors[errors.length - 1];
   throw new Error(
     `Gagal mengunduh media dari Facebook.\n` +
     `Kemungkinan video/postingan bersifat privat, dibatasi hak cipta, atau memerlukan login Facebook.\n` +
-    `_Detail error:_ ${lastError ? lastError.message : 'Unknown'}`
+    `_Detail error:_ ${bestError ? bestError.message : 'Unknown'}`
   );
 }
 module.exports = {

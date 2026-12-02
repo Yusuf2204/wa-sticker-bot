@@ -1,8 +1,6 @@
-const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const logger = require('../../utils/logger.util');
-const config = require('../../config/bot.config');
 const accessControlService = require('../accessControl.service');
 const base = require('./base.service');
 
@@ -56,6 +54,8 @@ async function tryFxTwitter(statusId, username) {
           v => (v.content_type === 'video/mp4' || v.container === 'mp4') && v.url
         );
         if (mp4Variants.length > 0) {
+          mp4Variants.sort((a, b) => (b.bitrate || 0) - (a.bitrate || 0));
+
           const duration = videoObj.duration || 0;
           const MAX_SAFE_BYTES = 15 * 1024 * 1024; // 15 MB
 
@@ -194,78 +194,53 @@ async function downloadTwitter(targetUrl) {
   const username = match[1];
   const statusId = match[2];
 
-  const tempDir = path.resolve(__dirname, '../../../', config.paths?.temp || 'temp');
-  if (!fs.existsSync(tempDir)) {
-    fs.mkdirSync(tempDir, { recursive: true });
-  }
-
+  const tempDir = base.getTempDir();
   const fileId = uuidv4();
   const outputBase = path.join(tempDir, `tw_${fileId}`);
 
-  let lastError;
+  const errors = [];
 
   // 1. Coba Engine 1 (FxTwitter)
   try {
     const mediaList = await tryFxTwitter(statusId, username);
-    const downloadedItems = [];
-    const limit = Math.min(mediaList.length, 10);
-
-    for (let i = 0; i < limit; i++) {
-      const media = mediaList[i];
-      const destPath = `${outputBase}_${i + 1}.${media.ext}`;
-      await base.downloadToFile(media.url, destPath);
-
-      let finalPath = destPath;
-      if (media.type === 'video') {
-        finalPath = await base.ensureVideoUnderLimit(destPath);
-      }
-
-      downloadedItems.push({
-        filePath: finalPath,
-        type: media.type,
-        ext: media.ext
-      });
-    }
-
-    return base.formatDownloadResult(downloadedItems);
+    const result = await base.downloadMediaItems(mediaList, outputBase, 'https://x.com/', {
+      compressVideo: true,
+      normalizeImage: true
+    });
+    if (result) return result;
   } catch (err) {
+    if (err.isUserError) throw err;
     logger.warn(`[DOWNLOADER] Engine 1 (FxTwitter) failed: ${err.message}`);
+    errors.push(err);
     base.cleanupPartialDownloads(outputBase);
   }
 
   // 2. Coba Engine 2 (VxTwitter)
   try {
     const mediaList = await tryVxTwitter(statusId, username);
-    const downloadedItems = [];
-    const limit = Math.min(mediaList.length, 10);
-
-    for (let i = 0; i < limit; i++) {
-      const media = mediaList[i];
-      const destPath = `${outputBase}_${i + 1}.${media.ext}`;
-      await base.downloadToFile(media.url, destPath);
-
-      let finalPath = destPath;
-      if (media.type === 'video') {
-        finalPath = await base.ensureVideoUnderLimit(destPath);
-      }
-
-      downloadedItems.push({
-        filePath: finalPath,
-        type: media.type,
-        ext: media.ext
-      });
-    }
-
-    return base.formatDownloadResult(downloadedItems);
+    const result = await base.downloadMediaItems(mediaList, outputBase, 'https://x.com/', {
+      compressVideo: true,
+      normalizeImage: true
+    });
+    if (result) return result;
   } catch (err) {
     if (err.isUserError) throw err;
     logger.warn(`[DOWNLOADER] Engine 2 (VxTwitter) failed: ${err.message}`);
+    errors.push(err);
     base.cleanupPartialDownloads(outputBase);
   }
 
   // 3. Coba Engine 3 (yt-dlp)
   try {
     const items = await base.tryYtDlp(targetUrl, outputBase);
+    for (const item of items) {
+      if (item.type === 'video') {
+        item.filePath = await base.ensureVideoUnderLimit(item.filePath);
+      } else if (item.type === 'image') {
+        item.filePath = await base.ensureValidImageJpg(item.filePath);
+        item.ext = path.extname(item.filePath).replace('.', '') || 'jpg';
+      }
+    }
     return base.formatDownloadResult(items);
   } catch (err) {
     if (err.message && err.message.includes('No video could be found')) {
@@ -274,9 +249,10 @@ async function downloadTwitter(targetUrl) {
       throw uErr;
     }
     logger.warn(`[DOWNLOADER] Engine 3 (yt-dlp) failed: ${err.message}`);
-    lastError = err;
+    errors.push(err);
   }
 
+  const lastError = errors[errors.length - 1];
   throw new Error(
     `Gagal mengunduh media dari Twitter / X.\n` +
     `Kemungkinan akun atau tweet bersifat privat / dibatasi.\n` +

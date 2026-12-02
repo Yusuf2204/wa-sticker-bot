@@ -10,6 +10,11 @@ dan project ini mengikuti [Semantic Versioning](https://semver.org/spec/v2.0.0.h
 ## [Unreleased]
 
 ### Added
+- **PLAN-010: Code Quality & Lint Remediation** (Prioritas: Sedang)
+  - **Task 1**: Baseline audit lint disimpan di `docs/audit/lint-baseline.md` (76 problems: 26 errors, 50 warnings).
+  - **Task 2 & 3**: Memperbaiki seluruh error `no-undef`, `preserve-caught-error`, `no-useless-assignment`, `no-useless-escape`, serta membersihkan `no-unused-vars` hingga `npm run lint` lulus dengan `0 errors, 0 warnings`.
+  - **Task 4**: CI workflow (`.github/workflows/ci.yml`) memverifikasi `npm run lint` dan `npm test` pada push/PR.
+
 - **PLAN-005: Dependency & Deployment Hygiene**
   - **Task 1**: Update Dockerfile
     - Upgrade base image dari `node:18-bookworm` ke `node:20-bookworm`.
