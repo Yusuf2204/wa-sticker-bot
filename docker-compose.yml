@@ -3,12 +3,14 @@ services:
     build:
       context: .
       dockerfile: docker/Dockerfile
-
     container_name: wa-sticker-bot
-
     restart: unless-stopped
-
     shm_size: "512m"
+
+    # DNS eksplisit agar container tidak terganggu jika DNS host (mis. Tailscale MagicDNS) bermasalah
+    dns:
+      - 1.1.1.1
+      - 8.8.8.8
 
     environment:
       NODE_ENV: production
