@@ -6,13 +6,15 @@ module.exports = {
 
     const helpText =
       `🤖 *DAFTAR PERINTAH BOT*\n\n` +
-      `🎨 *STICKER MAKER*\n` +
+      `🎨 *STICKER MAKER & CONVERTER*\n` +
       `• *${p}sticker*\n` +
       `  Buat stiker dari gambar, GIF, atau video (kirim/reply media).\n` +
       `  _Format kustom: \`${p}sticker NamaPack | NamaAuthor\`_\n` +
       `• *${p}sticker batch*\n` +
       `  Buat banyak stiker sekaligus (maks 5 gambar/video).\n` +
-      `  _Ketik \`${p}sticker stop\` untuk mengakhiri sesi batch._\n\n` +
+      `  _Ketik \`${p}sticker stop\` untuk mengakhiri sesi batch._\n` +
+      `• *${p}tomedia* _(alias: \`${p}toimg\`, \`${p}tovid\`, \`${p}togif\`)_\n` +
+      `  Balas stiker untuk mengubahnya kembali menjadi gambar PNG/JPG, video MP4, atau GIF.\n\n` +
       `📥 *MEDIA DOWNLOADER*\n` +
       `• *${p}ig <link>*\n` +
       `  Download Reels, video, dan foto carousel Instagram.\n` +

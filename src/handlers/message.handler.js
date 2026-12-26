@@ -7,6 +7,7 @@ const stickerBatchService = require('../services/stickerBatch.service');
 const accessControlService = require('../services/accessControl.service');
 
 const sticker = require('../commands/sticker');
+const toMedia = require('../commands/toMedia');
 const help = require('../commands/help');
 const ig = require('../commands/ig');
 const tw = require('../commands/tw');
@@ -15,8 +16,17 @@ const fb = require('../commands/fb');
 const reminder = require('../commands/reminder');
 const admin = require('../commands/admin');
 
+const TO_MEDIA_COMMANDS = ['tomedia', 'toimg', 'togambar', 'tovid', 'tovideo', 'togif', 'unstick'];
+
 const COMMANDS = {
   sticker,
+  tomedia: toMedia,
+  toimg: toMedia,
+  togambar: toMedia,
+  tovid: toMedia,
+  tovideo: toMedia,
+  togif: toMedia,
+  unstick: toMedia,
   help,
   ig,
   instagram: ig,
@@ -100,6 +110,19 @@ async function handleMessage({ msg, client }) {
       logger.error(err);
       msg.reply('❌ Terjadi kesalahan saat memproses perintah');
     }
+    return;
+  }
+
+  // ===== KONVERSI STIKER -> GAMBAR / VIDEO (rate limit + queue) =====
+  if (TO_MEDIA_COMMANDS.includes(cmd.name)) {
+    await handleStickerCommand({
+      msg,
+      client,
+      command,
+      args: cmd.args,
+      commandName: cmd.name,
+      taskLabel: 'konversi stiker'
+    });
     return;
   }
 
@@ -321,8 +344,15 @@ async function handleBatchMediaItem({ msg, client, command, batchKey, userId }) 
   }
 }
 
-// Fungsi terpisah untuk handle sticker dengan rate limit & queue
-async function handleStickerCommand({ msg, client, command, args }) {
+// Fungsi terpisah untuk handle sticker & konversi stiker dengan rate limit & queue
+async function handleStickerCommand({
+  msg,
+  client,
+  command,
+  args,
+  commandName = 'sticker',
+  taskLabel = 'stiker'
+}) {
   // ===== RATE LIMIT CHECK =====
   const userId = msg.from;
   const rateLimit = rateLimitService.check(userId);
@@ -332,7 +362,7 @@ async function handleStickerCommand({ msg, client, command, args }) {
     const status = rateLimitService.getStatus(userId);
     return msg.reply(
       `⚠️ *Rate Limit Exceeded*\n\n` +
-      `Kamu sudah membuat ${status.totalUsed} stiker dalam 1 menit.\n` +
+      `Kamu sudah menggunakan ${status.totalUsed} proses stiker dalam 1 menit.\n` +
       `Mohon tunggu *${rateLimit.resetInSeconds} detik* lagi sebelum mencoba kembali.\n\n` +
       `Limit: *${maxLimit} sticker/menit/user*`
     );
@@ -342,15 +372,15 @@ async function handleStickerCommand({ msg, client, command, args }) {
   try {
     // Kirim pesan antrean
     const queueStatus = queueService.getStats();
-    let queueMessage = `⏳ *Memproses stiker...*\n\n`;
+    let queueMessage = `⏳ *Memproses ${taskLabel}...*\n\n`;
     
     if (queueStatus.pending > 0) {
       queueMessage += `Antrean saat ini: *${queueStatus.pending}* tugas\n`;
       queueMessage += `Aktif: *${queueStatus.active}* proses\n`;
       queueMessage += `Posisi kamu: ~${queueStatus.pending + 1}\n\n`;
-      queueMessage += `_Mohon tunggu, stiker akan segera terkirim._`;
+      queueMessage += `_Mohon tunggu, hasil akan segera terkirim._`;
     } else {
-      queueMessage += `Sedang memproses stiker kamu...\n`;
+      queueMessage += `Sedang memproses ${taskLabel} kamu...\n`;
       queueMessage += `_Bisa memakan waktu beberapa detik._`;
     }
     
@@ -364,7 +394,7 @@ async function handleStickerCommand({ msg, client, command, args }) {
     // Tambahkan ke queue
     await queueService.add(async () => {
       try {
-        await command.execute({ msg, client, args });
+        await command.execute({ msg, client, args, commandName });
         
         // Update status message safely
         if (statusMsg) {
