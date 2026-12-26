@@ -109,12 +109,18 @@ flowchart TD
 
 **File:** `src/services/downloaders/facebook.service.js`
 
-Engine fallback:
+Pra-proses:
 
-1. **fbdownloader.to** (Engine 1) — API `fbdownloader.to`
-2. **SnapSave** (Engine 2) — scraper `snapsave.app`
-3. **GetMyFb** (Engine 3) — scraper `getmyfb.com`
+- `resolveFacebookUrl` — me-resolve link pendek dan share (`fb.watch/*`, `fb.com/*`, `facebook.com/share/*`) hingga 3 hop dengan validasi host SSRF, berhenti pada login/checkpoint wall, serta membersihkan query tracking (`rdid`, `share_url`, `mibextid`).
+
+Engine fallback (urutan default untuk link umum/video; untuk URL foto eksplisit `/photo`, `/photos`, `/share/p/`, Engine `FB-Photo-SSR` diprioritaskan pertama):
+
+1. **fbdownloader.to** (Engine 1) — API `fbdownloader.to` (video/reels, dengan validasi silang `FbId` dan pemilihan tombol `download-link-fb` HD)
+2. **FB-Photo-SSR** (Engine 2) — ekstraktor langsung HTML SSR Facebook untuk postingan foto dan album publik (`viewer_image` / `photo_image` resolusi penuh; menolak halaman login wall maupun video)
+3. **SnapSave** (Engine 3) — scraper `snapsave.app` (diperkeras dengan timeout 15 detik, tanpa bare host `eval()`, dan deteksi `#alert`)
 4. **yt-dlp** (Engine 4) — CLI `yt-dlp`
+
+> **Catatan:** Engine `getmyfb.com` telah dihapus karena diproteksi Cloudflare Turnstile dan mengembalikan video decoy statis (`HTTP 200`) untuk semua permintaan tanpa token.
 
 ```mermaid
 flowchart TD
@@ -122,9 +128,9 @@ flowchart TD
     B --> C[Setup temp/outputBase fb_]
     C --> E1[Try fbdownloader.to]
     E1 -- OK --> R[formatDownloadResult]
-    E1 -- Fail --> E2[Try SnapSave]
+    E1 -- Fail --> E2[Try FB-Photo-SSR]
     E2 -- OK --> R
-    E2 -- Fail --> E3[Try GetMyFb]
+    E2 -- Fail --> E3[Try SnapSave]
     E3 -- OK --> R
     E3 -- Fail --> E4[Try yt-dlp]
     E4 -- OK --> R
