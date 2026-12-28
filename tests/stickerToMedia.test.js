@@ -1,5 +1,6 @@
 const fs = require('fs');
 const path = require('path');
+const crypto = require('crypto');
 const { execFile } = require('child_process');
 const { promisify } = require('util');
 const sharp = require('sharp');
@@ -21,7 +22,8 @@ const execFileAsync = promisify(execFile);
 const TEMP_DIR = path.resolve(__dirname, '../temp');
 
 async function generateAnimatedWebpBuffer() {
-  const tmpWebp = path.join(TEMP_DIR, `test_anim_${Date.now()}.webp`);
+  fs.mkdirSync(TEMP_DIR, { recursive: true });
+  const tmpWebp = path.join(TEMP_DIR, `test_anim_${crypto.randomUUID()}.webp`);
   try {
     await execFileAsync('ffmpeg', [
       '-y',
