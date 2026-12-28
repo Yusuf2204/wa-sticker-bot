@@ -73,4 +73,24 @@ function videoToWebp(input, output, options = {}) {
   return runFfmpegWithTimeout(cmd, output, timeoutMs);
 }
 
-module.exports = { imageToWebp, videoToWebp };
+function framesConcatToMp4(concatListPath, output, options = {}) {
+  const { timeoutMs = 45000 } = options;
+
+  const cmd = ffmpeg(concatListPath)
+    .inputOptions(['-f concat', '-safe 0'])
+    .outputOptions([
+      '-an',
+      '-c:v libx264',
+      '-profile:v baseline',
+      '-level 3.0',
+      '-pix_fmt yuv420p',
+      '-preset veryfast',
+      '-crf 23',
+      '-vf scale=trunc(iw/2)*2:trunc(ih/2)*2,setsar=1',
+      '-movflags +faststart'
+    ]);
+
+  return runFfmpegWithTimeout(cmd, output, timeoutMs);
+}
+
+module.exports = { imageToWebp, videoToWebp, framesConcatToMp4 };

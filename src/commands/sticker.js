@@ -1,24 +1,17 @@
 const { MessageMedia } = require('whatsapp-web.js');
 const { createSticker } = require('../services/sticker.service');
+const {
+  resolveTargetMediaMessage,
+  downloadMessageMedia
+} = require('../utils/whatsappMedia.util');
 const { deleteAfter } = require('../utils/cleanup.util');
 const config = require('../config/bot.config');
 const logger = require('../utils/logger.util');
 
 module.exports = {
   async execute({ msg, client, args = [] }) {
-    let media = null;
     let stickerPath = null;
-    let targetMsg = null;
-
-    if (msg.hasMedia) {
-      targetMsg = msg;
-    } else if (msg.hasQuotedMsg) {
-      try {
-        targetMsg = await msg.getQuotedMessage();
-      } catch (err) {
-        logger.warn(`[STICKER] Failed to get quoted message: ${err.message}`);
-      }
-    }
+    const targetMsg = await resolveTargetMediaMessage(msg, 'STICKER');
 
     // 1️⃣ Cek apakah ada media di pesan ini atau pesan yang di-reply
     if (!targetMsg || !targetMsg.hasMedia) {
@@ -30,43 +23,7 @@ module.exports = {
     }
 
     // 2️⃣ Unduh media
-    try {
-      logger.info(`[STICKER] Downloading media for msg id=${targetMsg.id?._serialized || targetMsg.id?.$1}, type=${targetMsg.type}`);
-      media = await targetMsg.downloadMedia();
-
-      // Fallback: Jika downloadMedia() gagal pada quoted message (karena diskrepansi @c.us vs @lid),
-      // coba unduh menggunakan stanza ID dengan JID chat asal (msg.from)
-      if ((!media || !media.data) && msg.hasQuotedMsg && targetMsg.id) {
-        const stanzaId = targetMsg.id.id;
-        const fromMe = targetMsg.id.fromMe ? 'true' : 'false';
-        const altId = `${fromMe}_${msg.from}_${stanzaId}`;
-        const currentId = targetMsg.id._serialized || targetMsg.id.$1;
-
-        if (altId !== currentId && client && client.pupPage) {
-          logger.info(`[STICKER] Retrying download with alternate mapped ID: ${altId}`);
-          const altResult = await client.pupPage.evaluate(async (mappedId) => {
-            const resolved = await window.WWebJS.resolveMediaBlob(mappedId);
-            if (!resolved) return null;
-            const data = await window.WWebJS.arrayBufferToBase64Async(
-              await resolved.blob.arrayBuffer()
-            );
-            return {
-              data,
-              mimetype: resolved.mimetype,
-              filename: resolved.filename,
-              filesize: resolved.filesize
-            };
-          }, altId);
-
-          if (altResult && altResult.data) {
-            media = new MessageMedia(altResult.mimetype, altResult.data, altResult.filename, altResult.filesize);
-            logger.info(`[STICKER] Alternate mapped download succeeded: mimetype=${media.mimetype}, size=${media.data.length}`);
-          }
-        }
-      }
-    } catch (err) {
-      logger.error(`[ERROR downloadMedia] ${err.message}`);
-    }
+    const media = await downloadMessageMedia(targetMsg, msg, client, 'STICKER');
 
     if (!media || !media.data) {
       return msg.reply('❌ Gagal mengunduh media dari WhatsApp. Pastikan media masih tersedia dan coba kirim ulang.');
